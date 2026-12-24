@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Heliumyncer — Kurulum</title>
+<title data-i18n="install.title">Heliumyncer — Installation</title>
 <style>
   :root { --bg:#0f1419; --panel:#161c24; --panel2:#1b2330; --text:#e6edf3; --muted:#9aa7b4; --border:#2b3645; --accent:#58a6ff; --green:#7ee787; --amber:#f2cc60; --code:#0b1016; }
   @media (prefers-color-scheme: light) { :root { --bg:#f5f7fa; --panel:#fff; --panel2:#eef2f6; --text:#1c2430; --muted:#5c6b7a; --border:#d5dde6; --accent:#0969da; --green:#17692d; --amber:#8a5a00; --code:#f0f4f8; } }
@@ -11,6 +11,9 @@
   body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; line-height:1.5; }
   .wrap { max-width: 940px; margin: 0 auto; padding: 36px 20px 60px; }
   header { display:flex; align-items:center; gap:14px; margin-bottom: 8px; }
+  header .lang-switch { margin-left:auto; display:flex; gap:6px; align-items:center; }
+  .lang-btn { background: transparent; color: var(--muted); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; font-size: .78rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .lang-btn.active { background: var(--panel2); color: var(--text); border-color: var(--accent); }
   .logo { width:46px; height:46px; border-radius:12px; background: linear-gradient(135deg,#58a6ff,#7ee787); display:flex; align-items:center; justify-content:center; color:#0b1016; font-weight:900; font-size:24px; }
   h1 { font-size: 1.7rem; margin: 0; letter-spacing:-.02em; }
   .sub { color: var(--muted); margin: 4px 0 26px; }
@@ -27,7 +30,7 @@
   code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   code { background: var(--code); padding: 2px 6px; border-radius: 5px; font-size: .82rem; color: var(--text); }
   pre { background: var(--code); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; overflow:auto; font-size: .78rem; margin: 8px 0; white-space: pre-wrap; word-break: break-all; }
-  .kv { display:grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: .85rem; }
+  .kv { display:grid; grid-template-columns: 150px 1fr; gap: 6px 12px; font-size: .85rem; }
   .kv dt { color: var(--muted); }
   .kv dd { margin: 0; word-break: break-all; }
   .pill { display:inline-block; padding: 2px 8px; border-radius: 999px; font-size: .72rem; font-weight:700; background: var(--panel2); border:1px solid var(--border); color: var(--muted); }
@@ -46,77 +49,81 @@
     <div class="logo">H</div>
     <div>
       <h1>Heliumyncer</h1>
-      <div class="sub">Kendi sunucunda, uçtan uca şifreli Helium senkronizasyonu · Sunucu sürümü {{SERVER_VERSION}}</div>
+      <div class="sub"><span data-i18n="install.sub">Self-hosted, end-to-end encrypted Helium sync</span> · <span data-i18n="install.serverVersion">Server version</span> {{SERVER_VERSION}}</div>
+    </div>
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button type="button" class="lang-btn" data-set-lang="en" data-i18n="install.langEn">English</button>
+      <button type="button" class="lang-btn" data-set-lang="tr" data-i18n="install.langTr">Turkish</button>
     </div>
   </header>
 
   <div class="grid">
     <div>
       <div class="card">
-        <h2>Helium'a bağlan (3 adım)</h2>
+        <h2 data-i18n="install.connectTitle">Connect Helium (3 steps)</h2>
 
         <div class="step">
           <div class="num">1</div>
           <div>
-            <h3>Helium'u tamamen kapat</h3>
-            <p>Tüm Helium pencerelerini kapat (macOS'ta Cmd+Q). Aşağıdaki tweak yalnızca Helium kapalıyken <code>Local State</code> dosyasına dokunur ve yedek alır.</p>
+            <h3 data-i18n="install.step1Title">Quit Helium completely</h3>
+            <p data-i18n-html="install.step1Text">Close all Helium windows (Cmd+Q on macOS). The tweak below only touches the <code>Local State</code> file while Helium is closed and keeps a backup.</p>
           </div>
         </div>
 
         <div class="step">
           <div class="num">2</div>
           <div>
-            <h3>Tweak'i çalıştır</h3>
+            <h3 data-i18n="install.step2Title">Run the tweak</h3>
             <p><b>Windows (PowerShell):</b></p>
             <pre>$env:HELIUM_SYNCER_SERVER='{{PUBLIC_URL}}'; irm '{{TWEAK_PS1_URL}}' | iex</pre>
             <p><b>macOS / Linux:</b></p>
             <pre>curl -fsSL '{{TWEAK_SH_URL}}' | sh -s -- --server '{{PUBLIC_URL}}'</pre>
-            <p class="note">Tweak, Helium'un <code>extension-mime-request-handling</code> flag'ini açar (kendi sunucundan eklenti kurulabilsin diye) ve bu sayfayı Helium'da açar. Geri almak için: <code>-Undo</code> / <code>--undo</code>.</p>
+            <p class="note" data-i18n-html="install.step2Note">The tweak enables Helium's <code>extension-mime-request-handling</code> flag (so extensions can be installed from your own server) and opens this page in Helium. To undo: <code>-Undo</code> / <code>--undo</code>.</p>
           </div>
         </div>
 
         <div class="step">
           <div class="num">3</div>
           <div>
-            <h3>Eklentiyi kur ve hesabını aç</h3>
-            <p>Açılan sayfada <b>Eklentiyi Kur</b>'a bas, Helium'un <b>Add extension</b> onayını ver. Eklenti kurulunca Ayarlar sayfası açılır:</p>
+            <h3 data-i18n="install.step3Title">Install the extension and set up your account</h3>
+            <p data-i18n-html="install.step3Text">On the page that opens, click <b>Install extension</b> and approve Helium's <b>Add extension</b> prompt. Once installed, the Settings page opens:</p>
             <ol>
-              <li><b>Create account</b> → sunucu loglarındaki davet kodunu ve kendi güçlü şifreni gir.</li>
-              <li>Diğer bilgisayarlarda aynı sunucu adresiyle giriş yap.</li>
+              <li data-i18n-html="install.step3Item1"><b>Create account</b> → enter the invite code from the server logs and your own strong password.</li>
+              <li data-i18n="install.step3Item2">On other computers, sign in with the same server address.</li>
             </ol>
-            <p><a class="btn" href="{{CRX_URL}}">Eklentiyi Kur (CRX)</a><a class="btn ghost" href="{{ZIP_URL}}">Unpacked ZIP indir</a></p>
-            <p class="note">Kurulum sonrası: <code>chrome-extension://{{EXT_ID}}/options.html</code></p>
+            <p><a class="btn" href="{{CRX_URL}}" data-i18n="install.installCrx">Install extension (CRX)</a><a class="btn ghost" href="{{ZIP_URL}}" data-i18n="install.downloadZip">Download unpacked ZIP</a></p>
+            <p class="note"><span data-i18n="install.afterInstall">After installation:</span> <code>chrome-extension://{{EXT_ID}}/options.html</code></p>
           </div>
         </div>
       </div>
 
       <div class="card">
-        <h2>Neler senkronize edilir?</h2>
-        <p class="note" style="margin-top:0">Bookmarks · Geçmiş · Açık sekmeler · Sekme gönderme · Canlı sekme aynası · Tab grupları · Oturumlar / snapshot · Eklenti listesi + durum · Eklenti kurulumu · Eklenti ayarları · Okuma listesi · Ayarlar · Sürüm / geri yükleme</p>
-        <p class="note"><b>E2EE:</b> Veriler cihazda AES-256-GCM ile şifrelenir; sunucu yalnızca ciphertext görür. Cihaz anahtarı paylaşımı <b>hybrid X25519 + ML-KEM-768</b> (post-quantum ready) zarfıyla yapılır.</p>
+        <h2 data-i18n="install.syncTitle">What gets synced?</h2>
+        <p class="note" style="margin-top:0" data-i18n="install.syncList">Bookmarks · History · Open tabs · Send tab · Live tab mirror · Tab groups · Sessions / snapshots · Extension list + state · Extension install · Extension settings · Reading list · Settings · Versions / restore</p>
+        <p class="note" data-i18n-html="install.e2eeNote"><b>E2EE:</b> Data is encrypted on-device with AES-256-GCM; the server only sees ciphertext. Device key sharing uses a <b>hybrid X25519 + ML-KEM-768</b> (post-quantum ready) envelope.</p>
       </div>
     </div>
 
     <div>
       <div class="card">
-        <h2>Sunucu bilgisi</h2>
+        <h2 data-i18n="install.serverInfoTitle">Server info</h2>
         <dl class="kv">
-          <dt>Sunucu adresi</dt><dd><code>{{PUBLIC_URL}}</code></dd>
-          <dt>Eklenti ID</dt><dd><code>{{EXT_ID}}</code></dd>
-          <dt>Eklenti sürümü</dt><dd><code>{{EXT_VERSION}}</code></dd>
-          <dt>Otomatik güncelleme</dt><dd><a href="{{UPDATE_URL}}"><code>/ext/update.xml</code></a></dd>
-          <dt>Durum</dt><dd><span class="ok">● çalışıyor</span></dd>
+          <dt data-i18n="install.serverAddress">Server address</dt><dd><code>{{PUBLIC_URL}}</code></dd>
+          <dt data-i18n="install.extensionId">Extension ID</dt><dd><code>{{EXT_ID}}</code></dd>
+          <dt data-i18n="install.extensionVersion">Extension version</dt><dd><code>{{EXT_VERSION}}</code></dd>
+          <dt data-i18n="install.autoUpdate">Auto-update</dt><dd><a href="{{UPDATE_URL}}"><code>/ext/update.xml</code></a></dd>
+          <dt data-i18n="install.status">Status</dt><dd><span class="ok" data-i18n="install.running">● running</span></dd>
         </dl>
-        <p class="warn">Davet kodu sunucu loglarındadır: <code>docker logs helium-syncer</code> veya <code>helium-syncer invite</code>.</p>
+        <p class="warn" data-i18n-html="install.inviteWarn">The invite code is in the server logs: <code>docker logs helium-syncer</code> or <code>helium-syncer invite</code>.</p>
       </div>
 
       <div class="card">
-        <h2>Hızlı notlar</h2>
+        <h2 data-i18n="install.notesTitle">Quick notes</h2>
         <ul style="padding-left:18px;margin:0;color:var(--muted);font-size:.86rem">
-          <li>Eklenti kurulduktan sonra kendini bu sunucudan günceller (<code>/ext/update.xml</code>).</li>
-          <li>Veri dizinini yedekle: <code>helium-syncer.db</code> + <code>extension-key.pem</code>.</li>
-          <li>HTTPS için Caddy/nginx arkasına koy veya <code>--tls-cert/--tls-key</code> kullan.</li>
-          <li>LAN dışına açarken HTTPS kullan; token'lar düz HTTP'de ele geçirilebilir.</li>
+          <li data-i18n-html="install.note1">The extension updates itself from this server after installation (<code>/ext/update.xml</code>).</li>
+          <li data-i18n-html="install.note2">Back up the data directory: <code>helium-syncer.db</code> + <code>extension-key.pem</code>.</li>
+          <li data-i18n-html="install.note3">Put it behind Caddy/nginx for HTTPS or use <code>--tls-cert/--tls-key</code>.</li>
+          <li data-i18n="install.note4">Use HTTPS when exposing beyond LAN; tokens can be intercepted over plain HTTP.</li>
         </ul>
       </div>
     </div>
@@ -124,5 +131,121 @@
 
   <div class="foot">Heliumyncer · self-hosted · Go + GORM/SQLite · E2EE post-quantum ready</div>
 </div>
+<script>
+(function () {
+  var STORAGE_KEY = 'heliumyncer.lang';
+  var I18N = {
+    en: {
+      'install.title': 'Heliumyncer — Installation',
+      'install.sub': 'Self-hosted, end-to-end encrypted Helium sync',
+      'install.serverVersion': 'Server version',
+      'install.langEn': 'English',
+      'install.langTr': 'Turkish',
+      'install.connectTitle': 'Connect Helium (3 steps)',
+      'install.step1Title': 'Quit Helium completely',
+      'install.step1Text': 'Close all Helium windows (Cmd+Q on macOS). The tweak below only touches the <code>Local State</code> file while Helium is closed and keeps a backup.',
+      'install.step2Title': 'Run the tweak',
+      'install.step2Note': "The tweak enables Helium's <code>extension-mime-request-handling</code> flag (so extensions can be installed from your own server) and opens this page in Helium. To undo: <code>-Undo</code> / <code>--undo</code>.",
+      'install.step3Title': 'Install the extension and set up your account',
+      'install.step3Text': "On the page that opens, click <b>Install extension</b> and approve Helium's <b>Add extension</b> prompt. Once installed, the Settings page opens:",
+      'install.step3Item1': '<b>Create account</b> → enter the invite code from the server logs and your own strong password.',
+      'install.step3Item2': 'On other computers, sign in with the same server address.',
+      'install.installCrx': 'Install extension (CRX)',
+      'install.downloadZip': 'Download unpacked ZIP',
+      'install.afterInstall': 'After installation:',
+      'install.syncTitle': 'What gets synced?',
+      'install.syncList': 'Bookmarks · History · Open tabs · Send tab · Live tab mirror · Tab groups · Sessions / snapshots · Extension list + state · Extension install · Extension settings · Reading list · Settings · Versions / restore',
+      'install.e2eeNote': '<b>E2EE:</b> Data is encrypted on-device with AES-256-GCM; the server only sees ciphertext. Device key sharing uses a <b>hybrid X25519 + ML-KEM-768</b> (post-quantum ready) envelope.',
+      'install.serverInfoTitle': 'Server info',
+      'install.serverAddress': 'Server address',
+      'install.extensionId': 'Extension ID',
+      'install.extensionVersion': 'Extension version',
+      'install.autoUpdate': 'Auto-update',
+      'install.status': 'Status',
+      'install.running': '● running',
+      'install.inviteWarn': 'The invite code is in the server logs: <code>docker logs helium-syncer</code> or <code>helium-syncer invite</code>.',
+      'install.notesTitle': 'Quick notes',
+      'install.note1': 'The extension updates itself from this server after installation (<code>/ext/update.xml</code>).',
+      'install.note2': 'Back up the data directory: <code>helium-syncer.db</code> + <code>extension-key.pem</code>.',
+      'install.note3': 'Put it behind Caddy/nginx for HTTPS or use <code>--tls-cert/--tls-key</code>.',
+      'install.note4': 'Use HTTPS when exposing beyond LAN; tokens can be intercepted over plain HTTP.'
+    },
+    tr: {
+      'install.title': 'Heliumyncer — Kurulum',
+      'install.sub': 'Kendi sunucunda, uçtan uca şifreli Helium senkronizasyonu',
+      'install.serverVersion': 'Sunucu sürümü',
+      'install.langEn': 'English',
+      'install.langTr': 'Türkçe',
+      'install.connectTitle': "Helium'a bağlan (3 adım)",
+      'install.step1Title': "Helium'u tamamen kapat",
+      'install.step1Text': "Tüm Helium pencerelerini kapat (macOS'ta Cmd+Q). Aşağıdaki tweak yalnızca Helium kapalıyken <code>Local State</code> dosyasına dokunur ve yedek alır.",
+      'install.step2Title': "Tweak'i çalıştır",
+      'install.step2Note': "Tweak, Helium'un <code>extension-mime-request-handling</code> flag'ini açar (kendi sunucundan eklenti kurulabilsin diye) ve bu sayfayı Helium'da açar. Geri almak için: <code>-Undo</code> / <code>--undo</code>.",
+      'install.step3Title': 'Eklentiyi kur ve hesabını aç',
+      'install.step3Text': "Açılan sayfada <b>Eklentiyi Kur</b>'a bas, Helium'un <b>Add extension</b> onayını ver. Eklenti kurulunca Ayarlar sayfası açılır:",
+      'install.step3Item1': '<b>Create account</b> → sunucu loglarındaki davet kodunu ve kendi güçlü şifreni gir.',
+      'install.step3Item2': 'Diğer bilgisayarlarda aynı sunucu adresiyle giriş yap.',
+      'install.installCrx': 'Eklentiyi Kur (CRX)',
+      'install.downloadZip': 'Unpacked ZIP indir',
+      'install.afterInstall': 'Kurulum sonrası:',
+      'install.syncTitle': 'Neler senkronize edilir?',
+      'install.syncList': 'Bookmarks · Geçmiş · Açık sekmeler · Sekme gönderme · Canlı sekme aynası · Tab grupları · Oturumlar / snapshot · Eklenti listesi + durum · Eklenti kurulumu · Eklenti ayarları · Okuma listesi · Ayarlar · Sürüm / geri yükleme',
+      'install.e2eeNote': '<b>E2EE:</b> Veriler cihazda AES-256-GCM ile şifrelenir; sunucu yalnızca ciphertext görür. Cihaz anahtarı paylaşımı <b>hybrid X25519 + ML-KEM-768</b> (post-quantum ready) zarfıyla yapılır.',
+      'install.serverInfoTitle': 'Sunucu bilgisi',
+      'install.serverAddress': 'Sunucu adresi',
+      'install.extensionId': 'Eklenti ID',
+      'install.extensionVersion': 'Eklenti sürümü',
+      'install.autoUpdate': 'Otomatik güncelleme',
+      'install.status': 'Durum',
+      'install.running': '● çalışıyor',
+      'install.inviteWarn': 'Davet kodu sunucu loglarındadır: <code>docker logs helium-syncer</code> veya <code>helium-syncer invite</code>.',
+      'install.notesTitle': 'Hızlı notlar',
+      'install.note1': "Eklenti kurulduktan sonra kendini bu sunucudan günceller (<code>/ext/update.xml</code>).",
+      'install.note2': 'Veri dizinini yedekle: <code>helium-syncer.db</code> + <code>extension-key.pem</code>.',
+      'install.note3': 'HTTPS için Caddy/nginx arkasına koy veya <code>--tls-cert/--tls-key</code> kullan.',
+      'install.note4': "LAN dışına açarken HTTPS kullan; token'lar düz HTTP'de ele geçirilebilir."
+    }
+  };
+
+  function detectLang() {
+    try {
+      var stored = localStorage.getItem(STORAGE_KEY);
+      if (stored === 'tr' || stored === 'en') return stored;
+    } catch (e) {}
+    var nav = (navigator.language || (navigator.languages && navigator.languages[0]) || '');
+    return /^tr/i.test(String(nav)) ? 'tr' : 'en';
+  }
+
+  function t(table, key) {
+    return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : (I18N.en[key] || key);
+  }
+
+  function applyLang(lang) {
+    if (lang !== 'tr' && lang !== 'en') lang = 'en';
+    var table = I18N[lang] || I18N.en;
+    document.documentElement.lang = lang;
+    var nodes = document.querySelectorAll('[data-i18n], [data-i18n-html]');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el.hasAttribute('data-i18n-html')) el.innerHTML = t(table, el.getAttribute('data-i18n-html'));
+      else el.textContent = t(table, el.getAttribute('data-i18n'));
+    }
+    var buttons = document.querySelectorAll('[data-set-lang]');
+    for (var j = 0; j < buttons.length; j++) {
+      buttons[j].classList.toggle('active', buttons[j].getAttribute('data-set-lang') === lang);
+    }
+  }
+
+  var buttons = document.querySelectorAll('[data-set-lang]');
+  for (var b = 0; b < buttons.length; b++) {
+    buttons[b].addEventListener('click', function (ev) {
+      var lang = ev.currentTarget.getAttribute('data-set-lang');
+      try { localStorage.setItem(STORAGE_KEY, lang); } catch (e) {}
+      applyLang(lang);
+    });
+  }
+  applyLang(detectLang());
+})();
+</script>
 </body>
 </html>

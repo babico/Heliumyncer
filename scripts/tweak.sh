@@ -174,4 +174,4 @@ case "$(uname -s)" in
       printf 'Open %s/install in Helium.\n' "$SERVER"
     fi ;;
 esac
-printf "Opened %s/install in Helium. Click 'Eklentiyi Kur' and approve 'Add extension'.\n" "$SERVER"
+printf "Opened %s/install in Helium. Click 'Install extension' and approve 'Add extension'.\n" "$SERVER"

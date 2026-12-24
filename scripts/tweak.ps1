@@ -142,7 +142,7 @@ if (-not $NoLaunch) {
   $exe = Find-HeliumExe
   if ($exe) {
     Start-Process -FilePath $exe -ArgumentList "`"$Server/install`""
-    Write-Host "Opened $Server/install in Helium. Click 'Eklentiyi Kur' and approve 'Add extension'." -ForegroundColor Green
+    Write-Host "Opened $Server/install in Helium. Click 'Install extension' and approve 'Add extension'." -ForegroundColor Green
   } else {
     Write-Host "Helium executable not found automatically. Open $Server/install in Helium." -ForegroundColor Yellow
   }

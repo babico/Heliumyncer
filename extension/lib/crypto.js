@@ -5,6 +5,7 @@
 // - Device pairing envelopes: hybrid X25519 + ML-KEM-768 (post-quantum ready)
 import { ml_kem768, x25519 } from './pq.js';
 import { bytesToB64, b64ToBytes } from './util.js';
+import { LError } from './i18n.js';
 
 export { bytesToB64 as toB64, b64ToBytes as fromB64 };
 
@@ -81,7 +82,7 @@ export async function wrapADK(adkBytes, pwKey) {
 }
 
 export async function unwrapADK(pwWrap, pwKey) {
-  if (!pwWrap || !pwWrap.n || !pwWrap.c) throw new Error('Şifre paketi (pwWrap) geçersiz');
+  if (!pwWrap || !pwWrap.n || !pwWrap.c) throw LError('err.invalidPwWrap');
   const iv = b64ToBytes(pwWrap.n);
   const ct = b64ToBytes(pwWrap.c);
   const plain = await crypto.subtle.decrypt(
@@ -112,7 +113,7 @@ export async function sealCollection(adkBytes, collection, obj) {
 
 export async function openCollection(adkBytes, collection, dataB64) {
   const raw = b64ToBytes(dataB64);
-  if (raw.length < 12 + 16) throw new Error('şifreli kayıt çok kısa');
+  if (raw.length < 12 + 16) throw LError('err.recordTooShort');
   const iv = raw.subarray(0, 12);
   const ct = raw.subarray(12);
   const key = await collectionKey(adkBytes, collection);
@@ -170,7 +171,7 @@ export async function makeHybridEnvelope(adkBytes, targetPub) {
 }
 
 export async function openHybridEnvelope(env, deviceKeys) {
-  if (!env || env.alg !== PQ_ALG) throw new Error('desteklenmeyen PQ zarf algoritması');
+  if (!env || env.alg !== PQ_ALG) throw LError('err.unsupportedPqAlg');
   const ss1 = x25519.getSharedSecret(b64ToBytes(deviceKeys.x25519Priv), b64ToBytes(env.ephPub));
   const ss2 = ml_kem768.decapsulate(b64ToBytes(env.mlkemCiphertext), b64ToBytes(deviceKeys.mlkemPriv));
   const key = await hkdf(concatBytes(ss1, ss2), PQ_SALT, PQ_INFO, 32);

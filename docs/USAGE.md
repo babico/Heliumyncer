@@ -5,20 +5,20 @@ This guide covers the extension dashboard and the main workflows after installat
 ## Opening the UI
 
 - Click the **Heliumyncer** toolbar icon for the quick popup (status, sync now, open dashboard).
-- The full dashboard opens as an options tab (`Settings` → `Heliumyncer`, or from the popup). It has these sections:
-  - **Overview (Genel):** connection status, last sync, local/remote counters, errors.
-  - **Connection & Account (Bağlantı & Hesap):** server URL, register/sign in, change password, logout.
-  - **Scope & Preferences (Kapsam & Tercihler):** enable/disable each synced collection (bookmarks, history, open tabs, live tabs, sessions, extensions, reading list, settings), history upload, auto-versioning, live mirror mode.
-  - **History (Geçmiş):** search the decrypted archive from all devices; backfill local browser history.
-  - **Open Tabs & Live (Açık Sekmeler & Canlı):** other devices' open tabs and live tab mirror windows; open a tab or send the active tab to a device.
-  - **Sessions (Oturumlar):** save a snapshot of the current windows/tab groups, browse other devices' latest session, restore any session with one click.
-  - **Extensions (Eklentiler):** installed extensions and enabled/disabled state per device; missing extensions get an **Install** button (opens Chrome Web Store).
-  - **Extension Settings (Eklenti Ayarları):** upload/download encrypted settings bundles for other extensions (JSON/text).
-  - **Reading List (Okuma Listesi):** synced reading list entries and read state.
-  - **Settings (Ayarlar):** synced browser privacy settings (`chrome.privacy`) and local preferences.
-  - **Versions (Sürümler):** manual and automatic encrypted snapshots per collection; list, restore, delete.
-  - **Devices & PQ (Cihazlar & PQ):** device list, revoke devices, hybrid post-quantum key pairing (X25519 + ML-KEM-768) for a new device.
-  - **About (Hakkında):** version, update URL, known limitations.
+- The full dashboard opens as an options tab (`Settings` → `Heliumyncer`, or from the popup). The UI is bilingual (English / Turkish); use the language selector at the bottom of the dashboard sidebar (saved in `chrome.storage.local`, applied immediately to the dashboard and popup). It has these sections:
+  - **Overview:** connection status, last sync, local/remote counters, errors.
+  - **Connection & Account:** server URL, register/sign in, change password, logout.
+  - **Scope & Preferences:** enable/disable each synced collection (bookmarks, history, open tabs, live tabs, sessions, extensions, reading list, settings), history upload, auto-versioning, live mirror mode.
+  - **History:** search the decrypted archive from all devices; backfill local browser history.
+  - **Open Tabs & Live:** other devices' open tabs and live tab mirror windows; open a tab or send the active tab to a device.
+  - **Sessions:** save a snapshot of the current windows/tab groups, browse other devices' latest session, restore any session with one click.
+  - **Extensions:** installed extensions and enabled/disabled state per device; missing extensions get an **Install** button (opens Chrome Web Store).
+  - **Extension Settings:** upload/download encrypted settings bundles for other extensions (JSON/text).
+  - **Reading List:** synced reading list entries and read state.
+  - **Settings:** synced browser privacy settings (`chrome.privacy`) and local preferences.
+  - **Versions:** manual and automatic encrypted snapshots per collection; list, restore, delete.
+  - **Devices & PQ:** device list, revoke devices, hybrid post-quantum key pairing (X25519 + ML-KEM-768) for a new device.
+  - **About:** version, update URL, known limitations.
 
 ## Common workflows
 

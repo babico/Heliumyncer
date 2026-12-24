@@ -16,6 +16,7 @@ import {
 import {
   bytesToB64, b64ToBytes, isHttpUrl, clampString,
 } from './util.js';
+import { t, LError, collectionLabel } from './i18n.js';
 
 const AUTO_SNAPSHOT_COLLECTIONS = new Set(['bookmarks', 'settings', 'reading_list', 'sessions']);
 const AUTO_SNAPSHOT_MIN_MS = 10 * 60 * 1000;
@@ -166,7 +167,7 @@ export async function buildCollectionPayload(cfg, collection) {
 
 export async function buildVersionSnapshot(cfg, adk, collection) {
   const payload = await buildCollectionPayload(cfg, collection);
-  if (!payload) throw new Error('Bu koleksiyon için sürüm oluşturulamadı: ' + collection);
+  if (!payload) throw LError('err.versionBuildFailed', { collection: collectionLabel(collection) });
   const data = await sealCollection(adk, collection, payload);
   return { payload, data };
 }
@@ -175,28 +176,28 @@ export async function restoreSnapshotPayload(cfg, api, adk, collection, payload)
   switch (collection) {
     case 'bookmarks':
       await applyBookmarkTree(payload.tree);
-      return 'Yer imleri geri yüklendi.';
+      return t('restore.bookmarks');
     case 'settings': {
       const res = await applyPrivacy(payload.privacy || {});
       if (payload.prefs && typeof payload.prefs === 'object') {
         await patchConfig({ prefs: { ...cfg.prefs, ...payload.prefs } });
       }
-      return 'Ayarlar geri yüklendi (' + res.applied + ' ayar uygulandı).';
+      return t('restore.settings', { count: res.applied });
     }
     case 'reading_list': {
       const res = await applyReadingList(payload.entries || []);
-      return 'Okuma listesi geri yüklendi (' + res.applied + ' değişiklik).';
+      return t('restore.readingList', { count: res.applied });
     }
     case 'sessions': {
       const n = await Tabs.restoreSessionPayload(payload);
-      return n + ' pencere geri yüklendi.';
+      return t('restore.windows', { count: n });
     }
     case 'extension_settings': {
       const bundles = payload.bundles || {};
       await updateRemote((remote) => {
         remote.extensionSettings = { ...(remote.extensionSettings || {}), ...bundles };
       });
-      return Object.keys(bundles).length + ' eklenti ayar paketi geri yüklendi.';
+      return t('restore.extensionSettings', { count: Object.keys(bundles).length });
     }
     case 'tab_groups': {
       const groups = payload.groups || [];
@@ -210,15 +211,15 @@ export async function restoreSnapshotPayload(cfg, api, adk, collection, payload)
           })),
         });
       }
-      return groups.length + ' sekme grubu geri yüklendi.';
+      return t('restore.tabGroups', { count: groups.length });
     }
     case 'extensions':
-      return 'Eklenti listesi sürümü okundu (yerel eklentiler değiştirilmedi).';
+      return t('restore.extensions');
     case 'open_tabs':
     case 'live_tabs': {
       const tabs = payload.tabs || [];
       if (tabs.length) await Tabs.restoreSessionPayload({ windows: [{ tabs }] });
-      return tabs.length + ' sekme geri yüklendi.';
+      return t('restore.tabs', { count: tabs.length });
     }
     case 'history': {
       const visits = payload.visits || [];
@@ -234,10 +235,10 @@ export async function restoreSnapshotPayload(cfg, api, adk, collection, payload)
       }
       await setHistoryArchive(archive.slice(-80000));
       await setHistorySeen(seen);
-      return added + ' geçmiş kaydı geri yüklendi.';
+      return t('restore.history', { count: added });
     }
     default:
-      return 'Sürüm geri yüklendi.';
+      return t('restore.default');
   }
 }
 
@@ -385,7 +386,7 @@ async function maybeAutoSnapshot(cfg, api, collection, sealedData, payload) {
     const last = map[collection];
     const now = Date.now();
     if (last && (now - last.at < AUTO_SNAPSHOT_MIN_MS || last.hash === hash)) return;
-    await api.createSnapshot(collection, 'Otomatik yedek', sealedData);
+    await api.createSnapshot(collection, t('label.autoBackup'), sealedData);
     map[collection] = { at: now, hash };
     await chrome.storage.local.set({ 'hs.autoSnap': map });
     // Keep at most MAX_VERSIONS_PER_COLLECTION snapshots per collection.
@@ -431,7 +432,12 @@ export async function applyRemoteEntry(cfg, adk, entry) {
     payload = await openCollection(adk, entry.collection, entry.data);
   } catch (e) {
     // Wrong key or corrupt entry: skip this entry but keep syncing.
-    await chrome.storage.local.set({ 'hs.lastDecryptError': { collection: entry.collection, seq: entry.seq, message: String(e && e.message || e), at: Date.now() } });
+    await chrome.storage.local.set({
+      'hs.lastDecryptError': {
+        collection: entry.collection, seq: entry.seq, message: String(e && e.message || e),
+        i18nKey: (e && e.i18nKey) || '', i18nParams: (e && e.i18nParams) || null, at: Date.now(),
+      },
+    });
     return;
   }
   if (!payload || typeof payload !== 'object') return;
@@ -570,10 +576,10 @@ export async function applyRemoteEntry(cfg, adk, entry) {
 
 export async function uploadExtensionSettings(cfg, api, adk, { extId, name, label, dataText, dataB64 }) {
   extId = String(extId || '').trim();
-  if (!extId) throw new Error('Eklenti ID gerekli');
+  if (!extId) throw LError('err.extIdRequired');
   let b64 = dataB64;
   if (!b64) {
-    if (typeof dataText !== 'string' || !dataText.trim()) throw new Error('Ayar içeriği boş');
+    if (typeof dataText !== 'string' || !dataText.trim()) throw LError('err.settingsEmpty');
     b64 = bytesToB64(utf8(dataText));
   }
   const payload = {

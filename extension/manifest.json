@@ -3,7 +3,7 @@
   "name": "Heliumyncer",
   "short_name": "Heliumyncer",
   "version": "0.1.0",
-  "description": "Self-hosted, uçtan uca şifreli Helium senkronizasyonu (post-quantum ready).",
+  "description": "Self-hosted, end-to-end encrypted sync for the Helium browser (post-quantum ready).",
   "minimum_chrome_version": "116",
   "permissions": [
     "bookmarks",

@@ -1,44 +1,44 @@
 # Heliumyncer Protocol (v1)
 
-Sunucu protokolü `GET /api/v1/info` içindeki `protocol: 1` ile bildirilir.
+The server protocol is advertised as `protocol: 1` in `GET /api/v1/info`.
 
-## 1. Kriptografi
+## 1. Cryptography
 
-### 1.1 Şifre ve anahtar türetimi (istemci)
+### 1.1 Password and key derivation (client)
 
 ```
-salt            = randomBytes(16)                      # hesap başına, sunucuda saklanır
+salt            = randomBytes(16)                      # per account, stored on the server
 masterKey       = PBKDF2-HMAC-SHA256(password, salt, 600000) -> 32 B
 authKey         = HKDF-SHA256(ikm=masterKey, salt="helium-syncer-auth-v1",  info="auth key") -> 32 B
 pwKey           = HKDF-SHA256(ikm=masterKey, salt="helium-syncer-wrap-v1",  info="password wrap key") -> 32 B
-ADK             = randomBytes(32)                      # Account Data Key, asla sunucuya açık gitmez
-pwWrap          = AES-256-GCM(pwKey, iv rastgele 12 B, ADK, AAD="helium-syncer-pw-wrap-v1")
+ADK             = randomBytes(32)                      # Account Data Key, never sent to the server in plaintext
+pwWrap          = AES-256-GCM(pwKey, iv random 12 B, ADK, AAD="helium-syncer-pw-wrap-v1")
                   -> {"v":1,"alg":"AES-256-GCM","n":"<b64 iv>","c":"<b64 ct+tag>"}
-authKey -> sunucuya gider; sunucu SHA-256(authKey) hex'ini saklar (constant-time karşılaştırma).
+authKey -> sent to the server; the server stores hex(SHA-256(authKey)) (constant-time comparison).
 ```
 
-### 1.2 Koleksiyon şifreleme
+### 1.2 Collection encryption
 
 ```
 encKey(collection) = HKDF-SHA256(ikm=ADK, salt="helium-syncer-collection-v1", info="enc:<collection>") -> 32 B
 data               = base64( nonce(12 B) || AES-256-GCM(encKey, nonce, UTF-8(JSON), AAD="helium-syncer:<collection>:v1") )
 ```
 
-Sunucu `data`'yı hiç yorumlamaz. Aynı şema `snapshots` ve `inbox` kayıtlarında da kullanılır; `send_tab` inbox mesajları `collection="send_tab"` AAD'i ile şifrelenir.
+The server never interprets `data`. The same scheme is used for `snapshots` and `inbox` records; `send_tab` inbox messages are encrypted with the `collection="send_tab"` AAD.
 
-Koleksiyon adları: `bookmarks`, `history`, `open_tabs`, `live_tabs`, `tab_groups`, `sessions`, `extensions`, `extension_settings`, `reading_list`, `settings`.
+Collection names: `bookmarks`, `history`, `open_tabs`, `live_tabs`, `tab_groups`, `sessions`, `extensions`, `extension_settings`, `reading_list`, `settings`.
 
-### 1.3 Post-quantum ready cihaz zarfları
+### 1.3 Post-quantum ready device envelopes
 
-Her cihaz kayıt/giriş sırasında iki açık anahtar bildirir:
+Each device registers two public keys during registration/sign-in:
 
-- X25519 açık anahtarı (32 B)
+- X25519 public key (32 B)
 - ML-KEM-768 encapsulation key (FIPS 203, 1184 B)
 
-Cihaz A, ADK'sini cihaz B'ye şu hybrid zarf ile taşır:
+Device A carries its ADK to device B with the following hybrid envelope:
 
 ```
-ephSk, ephPk              = X25519 anahtar çifti
+ephSk, ephPk              = X25519 key pair
 ss1                       = X25519(ephSk, B.x25519Pub)
 ss2, mlkemCiphertext      = ML-KEM-768.Encapsulate(B.mlkemPub)      # 32 B, 1088 B
 key                       = HKDF-SHA256(ikm=ss1||ss2,
@@ -56,114 +56,114 @@ envelope = {
 }
 ```
 
-Alıcı `ss1 = X25519(B.x25519Priv, ephPub)` ve `ss2 = ML-KEM-768.Decapsulate(mlkemCiphertext, B.mlkemPriv)` ile aynı anahtarı türetir, ADK'yi açar ve kendi ADK'siyle eşleştiğini doğrular. Go (`crypto/ecdh`, `crypto/mlkem`) ve tarayıcı (`@noble/curves`, `@noble/post-quantum`) uygulamaları `extension/tests/pq-crosscheck.mjs` ile karşılıklı doğrulanır.
+The receiver derives the same key with `ss1 = X25519(B.x25519Priv, ephPub)` and `ss2 = ML-KEM-768.Decapsulate(mlkemCiphertext, B.mlkemPriv)`, opens the ADK and verifies that it matches its own ADK. The Go (`crypto/ecdh`, `crypto/mlkem`) and browser (`@noble/curves`, `@noble/post-quantum`) implementations are cross-checked against each other with `extension/tests/pq-crosscheck.mjs`.
 
-### 1.4 Cihaz PQ parmak izi
+### 1.4 Device PQ fingerprint
 
-`sha256_hex(x25519PubB64 + "|" + mlkemPubB64)[:16]` — sunucu ve istemci aynı biçimi kullanır.
+`sha256_hex(x25519PubB64 + "|" + mlkemPubB64)[:16]` — the server and the client use the same format.
 
 ---
 
-## 2. Kimlik doğrulama & cihazlar
+## 2. Authentication & devices
 
-- Token: 32 rastgele bayt `base64url`; DB'de yalnızca `sha256(token)` saklanır. İsteklerde `Authorization: Bearer <token>`.
-- Davet kodu: `XXXX-XXXX-XXXX` (32 karakterlik alfabe, karışabilen harfler hariç); DB'de normalize edilmiş halinin SHA-256'sı, kalan kullanım ve opsiyonel son kullanma tarihi tutulur.
-- `POST /api/v1/auth/register` gövdesi:
+- Token: 32 random bytes `base64url`; only `sha256(token)` is stored in the DB. Requests use `Authorization: Bearer <token>`.
+- Invite code: `XXXX-XXXX-XXXX` (32-character alphabet, excluding easily confused letters); the DB stores the SHA-256 of its normalized form, remaining uses and an optional expiry.
+- `POST /api/v1/auth/register` body:
   ```json
   {
-    "username": "kullanici", "invite": "XXXX-XXXX-XXXX",
+    "username": "username", "invite": "XXXX-XXXX-XXXX",
     "salt": "<b64 16B>", "authKey": "<b64 32B>",
     "pwWrap": { ... },
-    "device": { "id": "<uuid>", "name": "Ev PC", "platform": "windows",
+    "device": { "id": "<uuid>", "name": "Home PC", "platform": "windows",
                 "x25519Pub": "<b64 32B>", "mlkemPub": "<b64 1184B>" }
   }
   ```
-  Yanıt: `{token, userId, username, deviceId, pwWrap, quotaBytes, historyDays}`. Kayıt modu `invite` ise davet zorunlu; `closed` ise 403; `open` ise davetsiz.
-- `GET /api/v1/auth/salt?username=` → `{username, salt}` (kullanıcı yoksa 404).
-- `POST /api/v1/auth/login` gövdesi: `{username, authKey, device}`. Cihaz yoksa oluşturulur; varsa ad/platform/açık anahtarlar güncellenir. Yanıt `pwWrap` içerir (istemci ADK'yi açar).
-- `POST /api/v1/auth/change-password` `{authKey, pwWrap}` — mevcut cihaz token'ı kalır, diğer token'lar silinir.
-- `POST /api/v1/auth/logout` — mevcut token silinir.
-- `GET /api/v1/me` — profil, kota/kullanım, cihaz/entry/snapshot/inbox sayıları, head seq.
-- `GET /api/v1/devices` — cihazlar + PQ açık anahtarları + parmak izi.
-- `DELETE /api/v1/devices/{id}` — cihazı, token'larını, inbox ve zarf kayıtlarını siler.
-- `POST /api/v1/keys/envelopes` — `{to, alg, ephPub, mlkemCiphertext, nonce, wrappedKey}`; `GET` hedef cihazın zarflarını döner; `DELETE /{id}` onaylar.
-- Giriş rate-limit: IP + kullanıcı başına 5 dakikada 20 başarısız deneme.
+  Response: `{token, userId, username, deviceId, pwWrap, quotaBytes, historyDays}`. If the registration mode is `invite`, an invite is required; `closed` returns 403; `open` needs no invite.
+- `GET /api/v1/auth/salt?username=` → `{username, salt}` (404 if the user does not exist).
+- `POST /api/v1/auth/login` body: `{username, authKey, device}`. The device is created if missing; if present, its name/platform/public keys are updated. The response contains `pwWrap` (the client opens the ADK).
+- `POST /api/v1/auth/change-password` `{authKey, pwWrap}` — the current device token stays valid, other tokens are deleted.
+- `POST /api/v1/auth/logout` — deletes the current token.
+- `GET /api/v1/me` — profile, quota/usage, device/entry/snapshot/inbox counts, head seq.
+- `GET /api/v1/devices` — devices + PQ public keys + fingerprint.
+- `DELETE /api/v1/devices/{id}` — deletes the device, its tokens, inbox and envelope records.
+- `POST /api/v1/keys/envelopes` — `{to, alg, ephPub, mlkemCiphertext, nonce, wrappedKey}`; `GET` returns the target device's envelopes; `DELETE /{id}` acknowledges them.
+- Login rate limit: 20 failed attempts per IP + user in 5 minutes.
 
 ---
 
-## 3. Senkronizasyon akışı
+## 3. Sync flow
 
-### 3.1 Kayıtlar (entries)
+### 3.1 Entries
 
 `POST /api/v1/sync/append`
 ```json
 { "entries": [ { "collection": "bookmarks", "data": "<b64 nonce||ct>", "ts": 1798068860000 } ] }
 ```
-- 1..500 kayıt; kayıt başına çözülmüş boyut ≤ 8 MB; toplam hesap kotası varsayılan 1024 MB.
-- Her kayda global artan bir `seq` (uint64) atanır; yanıt `{seqs, head, usedBytes}`.
-- Kayıtlar `(seq, collection, deviceId, data, ts, createdAt)` olarak döner.
+- 1..500 entries; decoded size per entry ≤ 8 MB; total account quota defaults to 1024 MB.
+- Every entry gets a globally increasing `seq` (uint64); the response is `{seqs, head, usedBytes}`.
+- Entries are returned as `(seq, collection, deviceId, data, ts, createdAt)`.
 
 `GET /api/v1/sync/changes?since=<seq>&limit<=1000>&collections=a,b`
-- `seq > since` kayıtları artan sırada döner: `{entries, head, hasMore}`.
-- İstemci kendi `deviceId`'sinden gelen kayıtları uygulamaz, yine de cursor'ı ilerletir.
-- `head < since` (sunucu verisi sıfırlanmış) ise istemci cursor'ı 0'a çeker.
+- Returns `seq > since` entries in ascending order: `{entries, head, hasMore}`.
+- The client does not apply entries from its own `deviceId`, but still advances the cursor.
+- If `head < since` (server data was reset), the client resets the cursor to 0.
 
 `GET /api/v1/sync/watch?since=<seq>&timeout<=60`
-- `head > since` ise hemen `{changed:true, head}`.
-- Değilse yeni kayıt/snapshot/inbox/zarf gelene kadar (veya timeout) bekler; uyanınca `{changed:true, head}`, zaman aşımında `{changed:false, head}`.
-- Uyandırma sinyali kullanıcı bazlı in-memory hub ile yayılır; bağlantı kapanınca abonelik temizlenir.
+- If `head > since`, immediately returns `{changed:true, head}`.
+- Otherwise waits until a new entry/snapshot/inbox/envelope arrives (or the timeout expires); on wake-up returns `{changed:true, head}`, on timeout `{changed:false, head}`.
+- The wake-up signal is broadcast via a per-user in-memory hub; the subscription is cleaned up when the connection closes.
 
-`GET /api/v1/sync/state` — head, kullanım/kota, sayaçlar.
+`GET /api/v1/sync/state` — head, usage/quota, counters.
 
-### 3.2 Payload şemaları (şifreli JSON)
+### 3.2 Payload schemas (encrypted JSON)
 
-| Koleksiyon | Şema |
+| Collection | Schema |
 |---|---|
-| `bookmarks` | `{deviceId, deviceName, ts, tree:{v:1, roots:[{slot, title, children:[{title,url}|{title,children}]}]}}` — tam ağaç anlık görüntüsü; çakışmada union merge |
+| `bookmarks` | `{deviceId, deviceName, ts, tree:{v:1, roots:[{slot, title, children:[{title,url}|{title,children}]}]}}` — full tree snapshot; union merge on conflict |
 | `history` | `{deviceId, deviceName, ts, visits:[{url, title, visitTime}]}` — batch |
 | `open_tabs` | `{deviceId, deviceName, ts, tabs:[{key,url,title,pinned,active,index,windowIndex,groupKey,groupTitle,groupColor,groupCollapsed}], groups:[...]}` |
 | `live_tabs` | `{deviceId, deviceName, ts, mode:"off"|"all"|"pinned_grouped", tabs:[...], groups:[...]}` |
 | `tab_groups` | `{deviceId, deviceName, ts, groups:[{key,title,color,collapsed,tabs:[{url,title,pinned}]}]}` |
 | `sessions` | `{deviceId, deviceName, ts, kind:"current", windows:[{focused, tabs:[{url,title,pinned,groupTitle,groupColor,groupCollapsed}]}]}` |
 | `extensions` | `{deviceId, deviceName, ts, extensions:[{id,name,shortName,version,enabled,description,installType,mayDisable,homepageUrl,updateUrl,optionsUrl,isSelf,type}]}` |
-| `extension_settings` | `{extId, name, label, ts, deviceId, deviceName, dataB64}` (append-only; son kayıt geçerli) |
+| `extension_settings` | `{extId, name, label, ts, deviceId, deviceName, dataB64}` (append-only; latest record wins) |
 | `reading_list` | `{deviceId, deviceName, ts, entries:[{url,title,hasBeenRead,creationTime,lastUpdateTime}]}` |
 | `settings` | `{deviceId, deviceName, ts, privacy:{"area.key":{value,levelOfControl}}, prefs:{...}}` |
 
-**Uygulama kuralları (istemci):** Koleksiyon tercihi kapalıysa uzak kayıt uygulanmaz. Bookmarks'ta yerel bekleyen değişiklik (`dirty`) varsa uzak ağaçla union merge yapılır; yoksa uzak ağaç doğrudan uygulanır. `settings` uygulanırken `chrome.privacy` ayarları ve `prefs` birleştirilir.
+**Apply rules (client):** If the collection preference is disabled, remote entries are not applied. For bookmarks, if there are pending local changes (`dirty`), the remote tree is union-merged; otherwise the remote tree is applied directly. When applying `settings`, `chrome.privacy` settings and `prefs` are merged.
 
-### 3.3 Snapshot'lar (sürüm / geri yükleme)
+### 3.3 Snapshots (versions / restore)
 
 - `POST /api/v1/snapshots` `{collection, label, data}` → `{id, collection, label, deviceId, deviceName, size, createdAt}` (≤ 16 MB).
-- `GET /api/v1/snapshots?collection=` → metadata listesi (en yeni önce).
+- `GET /api/v1/snapshots?collection=` → metadata list (newest first).
 - `GET /api/v1/snapshots/{id}` → metadata + `data`.
 - `DELETE /api/v1/snapshots/{id}`.
-- Snapshot `data`'sı aynı koleksiyon AAD'i ile şifrelenmiş payload'dır (ör. `bookmarks` snapshot'ı `bookmarks` payload şemasıyla aynıdır; `sessions` snapshot'ı `windows` içerir).
-- İstemci: manuel sürüm + `bookmarks/settings/reading_list/sessions` için 10 dakikada bir değişiklik halinde otomatik yedek; koleksiyon başına en yeni 30 sürüm tutulur.
+- Snapshot `data` is the payload encrypted with the same collection AAD (e.g. a `bookmarks` snapshot has the same schema as a `bookmarks` payload; a `sessions` snapshot contains `windows`).
+- Client: manual versions + automatic backup on change every 10 minutes for `bookmarks/settings/reading_list/sessions`; the newest 30 versions per collection are kept.
 
-### 3.4 Inbox (sekme gönderme)
+### 3.4 Inbox (send tab)
 
-- `POST /api/v1/inbox` `{to, kind, data, ttlSec}` — `kind` `[a-z][a-z0-9_]{1,31}` (ör. `send_tab`), veri ≤ 1 MB, varsayılan TTL 7 gün (max 30 gün). `data`, `send_tab` koleksiyon AAD'i ile şifrelenmiş `{kind:"send_tab", v:1, url, title, sentAt}`.
-- `GET /api/v1/inbox` — mevcut cihaza yönelik süresi dolmamış öğeler.
-- `DELETE /api/v1/inbox/{id}` — hedef cihaz ack.
-
----
-
-## 4. Eklenti dağıtımı & otomatik güncelleme
-
-- Sunucu, veri dizinindeki `extension-key.pem` (RSA 2048) ile CRX3 imzalar. Eklenti ID'si `sha256(SPKI public key)[:16]`'nın hex nibble'larının `a-p` harflerine eşlenmesiyle hesaplanır.
-- `GET /ext/helium-syncer.crx`: `Cr24` + sürüm 3 + header uzunluğu + protobuf `CrxFileHeader` (`sha256_with_rsa` proof + `signed_header_data` = `SignedData{crx_id}`) + zip. Zip içindeki `manifest.json`'a `update_url: "<publicUrl>/ext/update.xml"` eklenir.
-- `GET /ext/update.xml`: Omaha `gupdate` XML'i (`appid`, `codebase`, `version`, `status="ok"`).
-- `GET /ext/helium-syncer.zip`: `update_url` enjekte edilmeden unpacked kurulum için zip.
-- `GET /install`: kurulum sayfası (CRX/ZIP bağlantıları, tweak komutları, sunucu/eklenti bilgisi).
-- `GET /scripts/tweak.ps1`, `/scripts/tweak.sh`: Helium kapalıyken `Local State` yedeği alır, `browser.enabled_labs_experiments` listesine `extension-mime-request-handling@2` ekler, `<publicUrl>/install` adresini açar; `-Undo`/`--undo` yedeği geri yükler.
+- `POST /api/v1/inbox` `{to, kind, data, ttlSec}` — `kind` matches `[a-z][a-z0-9_]{1,31}` (e.g. `send_tab`), data ≤ 1 MB, default TTL 7 days (max 30 days). `data` is `{kind:"send_tab", v:1, url, title, sentAt}` encrypted with the `send_tab` collection AAD.
+- `GET /api/v1/inbox` — unexpired items addressed to the current device.
+- `DELETE /api/v1/inbox/{id}` — target device ack.
 
 ---
 
-## 5. Hata biçimi
+## 4. Extension distribution & auto-update
+
+- The server signs CRX3 with `extension-key.pem` (RSA 2048) in the data directory. The extension ID is computed by mapping the hex nibbles of `sha256(SPKI public key)[:16]` to the letters `a-p`.
+- `GET /ext/helium-syncer.crx`: `Cr24` + version 3 + header length + protobuf `CrxFileHeader` (`sha256_with_rsa` proof + `signed_header_data` = `SignedData{crx_id}`) + zip. `update_url: "<publicUrl>/ext/update.xml"` is added to `manifest.json` inside the zip.
+- `GET /ext/update.xml`: Omaha `gupdate` XML (`appid`, `codebase`, `version`, `status="ok"`).
+- `GET /ext/helium-syncer.zip`: zip for unpacked installation without injecting `update_url`.
+- `GET /install`: installation page (bilingual English/Turkish; CRX/ZIP links, tweak commands, server/extension info).
+- `GET /scripts/tweak.ps1`, `/scripts/tweak.sh`: while Helium is closed, backs up `Local State`, adds `extension-mime-request-handling@2` to `browser.enabled_labs_experiments`, opens `<publicUrl>/install`; `-Undo`/`--undo` restores the backup.
+
+---
+
+## 5. Error format
 
 ```json
 { "error": { "code": "invalid_invite", "message": "invite code already used" } }
 ```
 
-Yaygın kodlar: `bad_json`, `invalid_username`, `invalid_device`, `invalid_invite`, `invite_required`, `registration_closed`, `username_taken`, `invalid_credentials`, `rate_limited`, `unauthorized`, `device_revoked`, `device_not_found`, `invalid_collection`, `entry_too_large`, `quota_exceeded`, `snapshot_too_large`, `snapshot_not_found`, `not_found`, `unsupported_alg`, `invalid_envelope`, `db_error`, `internal_error`.
+Common codes: `bad_json`, `invalid_username`, `invalid_device`, `invalid_invite`, `invite_required`, `registration_closed`, `username_taken`, `invalid_credentials`, `rate_limited`, `unauthorized`, `device_revoked`, `device_not_found`, `invalid_collection`, `entry_too_large`, `quota_exceeded`, `snapshot_too_large`, `snapshot_not_found`, `not_found`, `unsupported_alg`, `invalid_envelope`, `db_error`, `internal_error`.

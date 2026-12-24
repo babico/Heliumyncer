@@ -2,17 +2,36 @@
 import {
   escapeHtml, formatBytes, formatTime, relativeTime, isHttpUrl, b64ToBytes,
 } from './lib/util.js';
+import {
+  initI18n, applyStaticI18n, setLang, getLang, setCachedLang, t, statusErrorText, storedErrorText,
+  collectionLabel, isSupportedLang, LANG_KEY,
+} from './lib/i18n.js';
 
 const $ = (id) => document.getElementById(id);
 
+function errText(e) {
+  if (e && e.i18nKey) {
+    const val = t(e.i18nKey, e.i18nParams || null);
+    if (val !== e.i18nKey) return val;
+  }
+  return (e && e.message) || String(e);
+}
+
+function registrationLabel(value) {
+  const key = 'registration.' + value;
+  const val = t(key);
+  return val === key ? String(value) : val;
+}
+
 async function send(type, payload = {}) {
   const res = await chrome.runtime.sendMessage({ type, ...payload });
-  if (!res) throw new Error('Arka plandan yanıt yok');
+  if (!res) throw new Error(t('err.noBackgroundResponse'));
   if (!res.ok) {
     const err = res.error || {};
-    const e = new Error(err.message || 'İşlem başarısız');
+    const e = new Error(err.message || t('err.operationFailed'));
     e.code = err.code;
     e.status = err.status;
+    if (err.i18nKey) { e.i18nKey = err.i18nKey; e.i18nParams = err.i18nParams || null; }
     throw e;
   }
   return res.data;
@@ -33,24 +52,24 @@ const S = {
 };
 
 const PREF_DEFS = [
-  { key: 'bookmarks', label: 'Bookmarks', desc: 'Yer imi ağacı; ilk senkronda eşleşenler birleştirilir, çakışmada ikisi de korunur.' },
-  { key: 'history', label: 'Geçmiş', desc: 'Yeni ziyaretler + aranabilir geçmiş arşivi; diğer cihazların ziyaretleri gerçek zaman damgasıyla arşivde.' },
-  { key: 'openTabs', label: 'Açık sekmeler (liste)', desc: 'Diğer cihazların açık sekmeleri periyodik anlık görüntüyle listelenir.' },
-  { key: 'sendTab', label: 'Sekme gönderme', desc: 'Aktif sekmeyi diğer cihazda açma (inbox üzerinden).' },
-  { key: 'liveTabs', label: 'Canlı sekme aynası', desc: 'Odaklı pencerenin sekmeleri diğer cihazlarda gerçek zamanlı ayrı bir pencerede aynalanır.' },
-  { key: 'tabGroups', label: 'Tab grupları', desc: 'Sekme gruplarının başlık, renk ve durum bilgisi.' },
-  { key: 'sessions', label: 'Oturumlar / snapshot', desc: 'Açık pencerelerin anlık görüntüsü; diğer cihazda geri yüklenebilir.' },
-  { key: 'extensions', label: 'Eklenti listesi + durum', desc: 'Kurulu eklentiler ve açık/kapalı durumları.' },
-  { key: 'extensionSettings', label: 'Eklenti ayarları', desc: 'Kendi ayarlarımız + diğer eklentiler için şifreli ayar paketleri.' },
-  { key: 'readingList', label: 'Okuma listesi', desc: 'Chromium Okuma Listesi girişleri iki yönlü.' },
-  { key: 'settings', label: 'Ayarlar', desc: 'chrome.privacy ile erişilebilen desteklenen tarayıcı ayarları + Heliumyncer tercihleri.' },
-  { key: 'versions', label: 'Sürüm / geri yükleme', desc: 'Otomatik ve manuel şifreli anlık görüntüler; geri yükleme.' },
+  { key: 'bookmarks', label: 'pref.bookmarks.label', desc: 'pref.bookmarks.desc' },
+  { key: 'history', label: 'pref.history.label', desc: 'pref.history.desc' },
+  { key: 'openTabs', label: 'pref.openTabs.label', desc: 'pref.openTabs.desc' },
+  { key: 'sendTab', label: 'pref.sendTab.label', desc: 'pref.sendTab.desc' },
+  { key: 'liveTabs', label: 'pref.liveTabs.label', desc: 'pref.liveTabs.desc' },
+  { key: 'tabGroups', label: 'pref.tabGroups.label', desc: 'pref.tabGroups.desc' },
+  { key: 'sessions', label: 'pref.sessions.label', desc: 'pref.sessions.desc' },
+  { key: 'extensions', label: 'pref.extensions.label', desc: 'pref.extensions.desc' },
+  { key: 'extensionSettings', label: 'pref.extensionSettings.label', desc: 'pref.extensionSettings.desc' },
+  { key: 'readingList', label: 'pref.readingList.label', desc: 'pref.readingList.desc' },
+  { key: 'settings', label: 'pref.settings.label', desc: 'pref.settings.desc' },
+  { key: 'versions', label: 'pref.versions.label', desc: 'pref.versions.desc' },
 ];
 
 const PUBLISH_DEFS = [
-  ['bookmarks', 'Bookmarks'], ['history', 'Geçmiş'], ['open_tabs', 'Açık sekmeler'],
-  ['live_tabs', 'Canlı sekmeler'], ['tab_groups', 'Tab grupları'], ['sessions', 'Oturumlar'],
-  ['extensions', 'Eklentiler'], ['reading_list', 'Okuma listesi'], ['settings', 'Ayarlar'],
+  ['bookmarks', 'col.bookmarks'], ['history', 'col.history'], ['open_tabs', 'col.open_tabs'],
+  ['live_tabs', 'col.live_tabs'], ['tab_groups', 'col.tab_groups'], ['sessions', 'col.sessions'],
+  ['extensions', 'col.extensions'], ['reading_list', 'col.reading_list'], ['settings', 'col.settings'],
 ];
 
 function flash(text, kind = '') {
@@ -105,13 +124,13 @@ async function onSectionShown(name) {
 
 function renderSidebar() {
   const st = S.status;
-  $('sidebarSub').textContent = (st.serverInfo && st.serverInfo.version ? 'sunucu v' + st.serverInfo.version : 'v' + st.version);
+  $('sidebarSub').textContent = (st.serverInfo && st.serverInfo.version ? t('sidebar.serverVersion', { version: st.serverInfo.version }) : 'v' + st.version);
   const pill = $('sidebarStatus');
   if (st.connected) {
     pill.textContent = `${st.username}@${st.serverUrl.replace(/^https?:\/\//, '')}`;
     pill.className = 'pill ' + (st.paused ? 'warn' : st.lastError ? 'err' : 'ok');
   } else {
-    pill.textContent = 'bağlı değil';
+    pill.textContent = t('status.notConnected');
     pill.className = 'pill';
   }
 }
@@ -125,14 +144,14 @@ function renderConnect() {
     $('accUser').textContent = st.username;
     $('accDevice').textContent = st.deviceName;
     $('accDeviceId').textContent = st.deviceId;
-    $('accPauseBtn').textContent = st.paused ? 'Devam Et' : 'Duraklat';
-    $('overviewError').textContent = st.lastError || '';
+    $('accPauseBtn').textContent = st.paused ? t('action.resume') : t('action.pause');
+    $('overviewError').textContent = statusErrorText(st);
     $('overviewError').classList.toggle('hidden', !st.lastError);
   } else {
     box.classList.add('hidden'); cbox.classList.remove('hidden');
     if (!$('serverUrl').value && st.serverUrl) $('serverUrl').value = st.serverUrl;
-    if (!$('loginDevice').value) $('loginDevice').value = st.deviceName || 'Ev PC';
-    if (!$('regDevice').value) $('regDevice').value = st.deviceName || 'Ev PC';
+    if (!$('loginDevice').value) $('loginDevice').value = st.deviceName || t('placeholder.deviceName');
+    if (!$('regDevice').value) $('regDevice').value = st.deviceName || t('placeholder.deviceName');
   }
   $('authLogin').classList.toggle('hidden', S.authMode !== 'login');
   $('authRegister').classList.toggle('hidden', S.authMode !== 'register');
@@ -145,26 +164,26 @@ function renderOverview() {
   const openDevices = Object.keys(remote.openTabs || {}).filter((id) => id !== st.deviceId).length;
   const liveDevices = Object.keys(remote.liveTabs || {}).filter((id) => id !== st.deviceId).length;
   const stats = [
-    { label: 'Durum', value: st.paused ? 'Duraklatıldı' : st.lastError ? 'Hata' : 'Bağlı', cls: st.paused ? '' : st.lastError ? '' : 'good' },
-    { label: 'Son senkron', value: st.lastSyncAt ? relativeTime(st.lastSyncAt) : 'hiç', small: true },
-    { label: 'Bu cihaz', value: st.deviceName, small: true },
-    { label: 'Sunucu', value: st.serverUrl.replace(/^https?:\/\//, ''), small: true },
-    { label: 'Yer imleri', value: `${st.local.bookmarks.urls} URL · ${st.local.bookmarks.folders} klasör`, small: true },
-    { label: 'Geçmiş arşivi', value: `${st.local.historyArchive} kayıt${st.local.pendingHistory ? ` · ${st.local.pendingHistory} yüklenecek` : ''}`, small: true },
-    { label: 'Bu cihazdaki eklenti', value: String(st.local.extensions), small: true },
-    { label: 'Uzak cihaz sekmeleri', value: `${openDevices} cihaz · ${liveDevices} canlı`, small: true },
-    { label: 'Uzak eklenti listeleri', value: `${Object.keys(remote.extensions || {}).length} cihaz`, small: true },
-    { label: 'Sürümler', value: 'şifreli snapshot', small: true },
-    { label: 'Şifreleme', value: 'E2EE · AES-256-GCM · PQ-ready (X25519+ML-KEM-768)', small: true },
+    { label: t('overview.stats.status'), value: st.paused ? t('status.paused') : st.lastError ? t('status.error') : t('status.connected'), cls: st.paused ? '' : st.lastError ? '' : 'good' },
+    { label: t('overview.stats.lastSync'), value: st.lastSyncAt ? relativeTime(st.lastSyncAt) : t('time.never'), small: true },
+    { label: t('overview.stats.thisDevice'), value: st.deviceName, small: true },
+    { label: t('overview.stats.server'), value: st.serverUrl.replace(/^https?:\/\//, ''), small: true },
+    { label: t('overview.stats.bookmarks'), value: t('overview.stats.bookmarksValue', { urls: st.local.bookmarks.urls, folders: st.local.bookmarks.folders }), small: true },
+    { label: t('overview.stats.historyArchive'), value: t('overview.stats.records', { count: st.local.historyArchive }) + (st.local.pendingHistory ? ' · ' + t('overview.stats.pendingUpload', { count: st.local.pendingHistory }) : ''), small: true },
+    { label: t('overview.stats.localExtensions'), value: String(st.local.extensions), small: true },
+    { label: t('overview.stats.remoteTabs'), value: t('overview.stats.remoteTabsValue', { devices: openDevices, live: liveDevices }), small: true },
+    { label: t('overview.stats.remoteExtensions'), value: t('overview.stats.devicesCount', { count: Object.keys(remote.extensions || {}).length }), small: true },
+    { label: t('overview.stats.versions'), value: t('overview.stats.encryptedSnapshot'), small: true },
+    { label: t('overview.stats.encryption'), value: t('overview.stats.encryptionValue'), small: true },
   ];
   $('overviewStats').innerHTML = stats.map((s) => `<div class="stat ${s.cls || ''}"><div class="label">${escapeHtml(s.label)}</div><div class="value ${s.small ? 'small' : ''}">${escapeHtml(s.value)}</div></div>`).join('');
-  $('ovPauseBtn').textContent = st.paused ? 'Devam Et' : 'Duraklat';
-  $('overviewError').textContent = st.lastError || '';
+  $('ovPauseBtn').textContent = st.paused ? t('action.resume') : t('action.pause');
+  $('overviewError').textContent = statusErrorText(st);
   $('overviewError').classList.toggle('hidden', !st.lastError);
   const errs = [];
-  if (st.errors && st.errors.decrypt) errs.push('Son şifre çözme hatası: #' + st.errors.decrypt.seq + ' (' + st.errors.decrypt.collection + ') — ' + st.errors.decrypt.message);
-  if (st.errors && st.errors.envelope) errs.push('Son PQ zarf hatası: ' + st.errors.envelope.message);
-  if (remote.readingList) errs.push('Okuma listesi son senkron: ' + remote.readingList.deviceName + ' · ' + relativeTime(remote.readingList.ts));
+  if (st.errors && st.errors.decrypt) errs.push(t('overview.decryptError', { seq: st.errors.decrypt.seq, collection: collectionLabel(st.errors.decrypt.collection), message: storedErrorText(st.errors.decrypt) }));
+  if (st.errors && st.errors.envelope) errs.push(t('overview.envelopeError', { message: storedErrorText(st.errors.envelope) }));
+  if (remote.readingList) errs.push(t('overview.readingListLastSync', { device: remote.readingList.deviceName, time: relativeTime(remote.readingList.ts) }));
   $('overviewErrors').textContent = errs.join(' · ');
 }
 
@@ -175,7 +194,7 @@ function renderPrefs() {
   $('prefsList').innerHTML = PREF_DEFS.map((p) => `
     <label class="pref-row">
       <input type="checkbox" class="pref-check" data-pref="${p.key}" ${prefs[p.key] ? 'checked' : ''}>
-      <span><span class="pref-title">${escapeHtml(p.label)}</span><br><span class="pref-desc">${escapeHtml(p.desc)}</span></span>
+      <span><span class="pref-title">${escapeHtml(t(p.label))}</span><br><span class="pref-desc">${escapeHtml(t(p.desc))}</span></span>
     </label>`).join('');
   $('prefLiveMode').value = prefs.liveTabsMode || 'all';
   $('prefLiveMode').disabled = !prefs.liveTabs;
@@ -187,19 +206,19 @@ function renderPrefs() {
       S.status = await send('status');
       S.remote = await send('remote:get');
       renderPrefs(); renderOverview();
-      flash('Tercih kaydedildi.', 'ok');
-    } catch (e) { flash(e.message || String(e), 'err'); cb.checked = !cb.checked; }
+      flash(t('toast.prefSaved'), 'ok');
+    } catch (e) { flash(errText(e), 'err'); cb.checked = !cb.checked; }
     cb.disabled = false;
   }));
-  $('publishButtons').innerHTML = PUBLISH_DEFS.map(([c, l]) => `<button class="btn small" data-publish="${c}">${escapeHtml(l)}</button>`).join('');
+  $('publishButtons').innerHTML = PUBLISH_DEFS.map(([c, l]) => `<button class="btn small" data-publish="${c}">${escapeHtml(t(l))}</button>`).join('');
   $('publishButtons').querySelectorAll('button').forEach((b) => b.addEventListener('click', async () => {
     const col = b.getAttribute('data-publish');
     b.disabled = true;
     try {
       await send('sync:markDirty', { collection: col });
-      flash('Yayınlandı: ' + col, 'ok');
+      flash(t('toast.published', { collection: collectionLabel(col) }), 'ok');
       await refreshAfterChange();
-    } catch (e) { flash(e.message || String(e), 'err'); }
+    } catch (e) { flash(errText(e), 'err'); }
     b.disabled = false;
   }));
 }
@@ -211,7 +230,7 @@ function renderHistoryDeviceOptions() {
   if (!sel) return;
   const cur = sel.value;
   const devices = (S.devicesData && S.devicesData.devices) || [];
-  sel.innerHTML = '<option value="">Tüm cihazlar</option>' + devices.map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}${d.current ? ' (bu cihaz)' : ''}</option>`).join('');
+  sel.innerHTML = `<option value="">${escapeHtml(t('history.allDevices'))}</option>` + devices.map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)}${d.current ? ' (' + escapeHtml(t('label.thisDevice')) + ')' : ''}</option>`).join('');
   sel.value = devices.some((d) => d.id === cur) ? cur : '';
 }
 
@@ -220,9 +239,9 @@ async function loadHistory() {
   const query = $('historyQuery').value;
   const device = $('historyDevice').value;
   const rows = await send('history:search', { query, opts: { device, limit: 300 } });
-  $('historySummary').textContent = `${rows.length} sonuç · arşivde ${S.status.local.historyArchive} kayıt · ${S.status.local.pendingHistory} yüklenecek`;
+  $('historySummary').textContent = t('history.summary', { results: rows.length, archive: S.status.local.historyArchive, pending: S.status.local.pendingHistory });
   if (!rows.length) {
-    $('historyResults').innerHTML = '<div class="empty">Sonuç yok. "Son 7 günü yükle" ile mevcut tarayıcı geçmişini arşive ekleyebilirsin.</div>';
+    $('historyResults').innerHTML = `<div class="empty">${escapeHtml(t('history.empty'))}</div>`;
     return;
   }
   const htmlRows = rows.map((r) => `
@@ -232,7 +251,7 @@ async function loadHistory() {
       <td>${escapeHtml(r.deviceName || deviceNameById(r.deviceId) || '—')}</td>
       <td style="white-space:nowrap">${escapeHtml(formatTime(r.visitTime))}</td>
     </tr>`).join('');
-  $('historyResults').innerHTML = `<table><thead><tr><th>Başlık</th><th>URL</th><th>Cihaz</th><th>Zaman</th></tr></thead><tbody>${htmlRows}</tbody></table>`;
+  $('historyResults').innerHTML = `<table><thead><tr><th>${escapeHtml(t('table.title'))}</th><th>${escapeHtml(t('table.url'))}</th><th>${escapeHtml(t('table.device'))}</th><th>${escapeHtml(t('table.time'))}</th></tr></thead><tbody>${htmlRows}</tbody></table>`;
   $('historyResults').querySelectorAll('.url-btn').forEach((b) => b.addEventListener('click', () => {
     const url = b.getAttribute('data-url');
     if (isHttpUrl(url) || /^file:\/\//i.test(url)) chrome.tabs.create({ url, active: true });
@@ -246,25 +265,26 @@ function renderTabsSection() {
   const remote = S.remote || {};
   const open = Object.values(remote.openTabs || {}).filter((d) => d.deviceId !== st.deviceId);
   if (!open.length) {
-    $('openTabsContainer').innerHTML = '<div class="empty">Diğer cihazlardan açık sekme anlık görüntüsü yok.</div>';
+    $('openTabsContainer').innerHTML = `<div class="empty">${escapeHtml(t('tabs.noOpen'))}</div>`;
   } else {
     $('openTabsContainer').innerHTML = open.map((d) => {
       const tabs = d.tabs || [];
       const groups = d.groups || [];
       return `<div class="device-card">
-        <div class="row between"><div class="name">${escapeHtml(d.deviceName || 'Device')}</div><div class="meta">${tabs.length} sekme · ${escapeHtml(relativeTime(d.ts))}</div></div>
-        ${groups.length ? '<div style="margin:6px 0">' + groups.map((g) => `<span class="chip">${escapeHtml(g.title || 'grup')} · ${(g.tabs || []).length}</span>`).join('') + '</div>' : ''}
-        <div style="margin-top:6px">${tabs.slice(0, 80).map((t) => `<div><button class="url-btn" data-url="${escapeHtml(t.url || '')}">${escapeHtml(t.title || t.url || '')}</button>${t.groupTitle ? ` <span class="chip">${escapeHtml(t.groupTitle)}</span>` : ''}${t.pinned ? ' <span class="chip">pin</span>' : ''}</div>`).join('')}</div>
+        <div class="row between"><div class="name">${escapeHtml(d.deviceName || t('label.device'))}</div><div class="meta">${escapeHtml(t('tabs.tabCountMeta', { count: tabs.length, time: relativeTime(d.ts) }))}</div></div>
+        ${groups.length ? '<div style="margin:6px 0">' + groups.map((g) => `<span class="chip">${escapeHtml(g.title || t('label.group'))} · ${(g.tabs || []).length}</span>`).join('') + '</div>' : ''}
+        <div style="margin-top:6px">${tabs.slice(0, 80).map((tab) => `<div><button class="url-btn" data-url="${escapeHtml(tab.url || '')}">${escapeHtml(tab.title || tab.url || '')}</button>${tab.groupTitle ? ` <span class="chip">${escapeHtml(tab.groupTitle)}</span>` : ''}${tab.pinned ? ` <span class="chip">${escapeHtml(t('label.pinned'))}</span>` : ''}</div>`).join('')}</div>
       </div>`;
     }).join('');
   }
   const live = Object.values(remote.liveTabs || {}).filter((d) => d.deviceId !== st.deviceId);
   if (!live.length) {
-    $('liveTabsContainer').innerHTML = '<div class="empty">Canlı sekme verisi yok. Karşı cihazda canlı ayna açık olmalı.</div>';
+    $('liveTabsContainer').innerHTML = `<div class="empty">${escapeHtml(t('tabs.noLive'))}</div>`;
   } else {
+    const modeLabel = (mode) => (mode === 'off' ? t('liveMode.off') : (mode === 'pinned_grouped' ? t('liveMode.pinnedGroupedShort') : t('liveMode.all')));
     $('liveTabsContainer').innerHTML = live.map((d) => `<div class="device-card">
-      <div class="row between"><div class="name">${escapeHtml(d.deviceName || 'Device')}</div><div class="meta">${d.mode === 'off' ? 'kapalı' : (d.mode === 'pinned_grouped' ? 'sabit+gruplu' : 'tüm sekmeler')} · ${(d.tabs || []).length} sekme · ${escapeHtml(relativeTime(d.ts))}</div></div>
-      <div style="margin-top:6px">${(d.tabs || []).slice(0, 40).map((t) => `<div><button class="url-btn" data-url="${escapeHtml(t.url || '')}">${escapeHtml(t.title || t.url || '')}</button>${t.pinned ? ' <span class="chip">pin</span>' : ''}${t.groupTitle ? ` <span class="chip">${escapeHtml(t.groupTitle)}</span>` : ''}</div>`).join('')}</div>
+      <div class="row between"><div class="name">${escapeHtml(d.deviceName || t('label.device'))}</div><div class="meta">${escapeHtml(modeLabel(d.mode))} · ${escapeHtml(t('tabs.tabCountMeta', { count: (d.tabs || []).length, time: relativeTime(d.ts) }))}</div></div>
+      <div style="margin-top:6px">${(d.tabs || []).slice(0, 40).map((tab) => `<div><button class="url-btn" data-url="${escapeHtml(tab.url || '')}">${escapeHtml(tab.title || tab.url || '')}</button>${tab.pinned ? ` <span class="chip">${escapeHtml(t('label.pinned'))}</span>` : ''}${tab.groupTitle ? ` <span class="chip">${escapeHtml(tab.groupTitle)}</span>` : ''}</div>`).join('')}</div>
     </div>`).join('');
   }
   document.querySelectorAll('#section-tabs .url-btn').forEach((b) => b.addEventListener('click', () => {
@@ -281,7 +301,7 @@ function renderCurrentSessions() {
   const sessions = Object.values(remote.sessionsCurrent || {}).filter((d) => d.deviceId !== st.deviceId);
   S.sessionCurrentMap = new Map(sessions.map((s) => [s.deviceId, s]));
   if (!sessions.length) {
-    $('sessionsCurrentContainer').innerHTML = '<div class="empty">Diğer cihazlardan güncel oturum bilgisi yok.</div>';
+    $('sessionsCurrentContainer').innerHTML = `<div class="empty">${escapeHtml(t('sessions.noCurrent'))}</div>`;
     return;
   }
   $('sessionsCurrentContainer').innerHTML = sessions.map((s) => {
@@ -289,9 +309,9 @@ function renderCurrentSessions() {
     const tabCount = wins.reduce((a, w) => a + ((w.tabs || []).length), 0);
     const preview = wins.slice(0, 3).map((w) => (w.tabs || []).slice(0, 4).map((t) => escapeHtml(t.title || t.url || '')).join(', ')).join(' · ');
     return `<div class="device-card">
-      <div class="row between"><div class="name">${escapeHtml(s.deviceName || 'Device')}</div><div class="meta">${wins.length} pencere · ${tabCount} sekme · ${escapeHtml(relativeTime(s.ts))}</div></div>
+      <div class="row between"><div class="name">${escapeHtml(s.deviceName || t('label.device'))}</div><div class="meta">${escapeHtml(t('sessions.windowsMeta', { windows: wins.length, tabs: tabCount, time: relativeTime(s.ts) }))}</div></div>
       <div class="meta" style="margin-top:4px">${preview}</div>
-      <div class="prefrow-actions"><button class="btn small restore-current-btn" data-device="${escapeHtml(s.deviceId)}">Oturumu Geri Yükle</button></div>
+      <div class="prefrow-actions"><button class="btn small restore-current-btn" data-device="${escapeHtml(s.deviceId)}">${escapeHtml(t('action.restoreSession'))}</button></div>
     </div>`;
   }).join('');
   $('sessionsCurrentContainer').querySelectorAll('.restore-current-btn').forEach((b) => b.addEventListener('click', async () => {
@@ -300,48 +320,48 @@ function renderCurrentSessions() {
     b.disabled = true;
     try {
       const res = await send('session:restore', { payload: { windows: s.windows || [] } });
-      flash(res.restored + ' pencere geri yüklendi.', 'ok');
-    } catch (e) { flash(e.message || String(e), 'err'); }
+      flash(t('toast.windowsRestored', { count: res.restored }), 'ok');
+    } catch (e) { flash(errText(e), 'err'); }
     b.disabled = false;
   }));
 }
 
 function renderVersionRows(container, snaps, emptyText) {
   if (!snaps.length) { container.innerHTML = `<div class="empty">${escapeHtml(emptyText)}</div>`; return; }
-  container.innerHTML = `<table><thead><tr><th>Etiket</th><th>Cihaz</th><th>Zaman</th><th>Boyut</th><th></th></tr></thead><tbody>${snaps.map((s) => `
+  container.innerHTML = `<table><thead><tr><th>${escapeHtml(t('table.label'))}</th><th>${escapeHtml(t('table.device'))}</th><th>${escapeHtml(t('table.time'))}</th><th>${escapeHtml(t('table.size'))}</th><th></th></tr></thead><tbody>${snaps.map((s) => `
     <tr>
-      <td>${escapeHtml(s.label || '(etiketsiz)')}</td>
+      <td>${escapeHtml(s.label || t('label.untagged'))}</td>
       <td>${escapeHtml(s.deviceName || s.deviceId || '—')}</td>
       <td style="white-space:nowrap">${escapeHtml(formatTime(s.createdAt))}</td>
       <td>${escapeHtml(formatBytes(s.size))}</td>
-      <td style="white-space:nowrap"><button class="btn small restore-ver-btn" data-id="${escapeHtml(s.id)}">Geri Yükle</button> <button class="btn small danger del-ver-btn" data-id="${escapeHtml(s.id)}">Sil</button></td>
+      <td style="white-space:nowrap"><button class="btn small restore-ver-btn" data-id="${escapeHtml(s.id)}">${escapeHtml(t('action.restore'))}</button> <button class="btn small danger del-ver-btn" data-id="${escapeHtml(s.id)}">${escapeHtml(t('action.delete'))}</button></td>
     </tr>`).join('')}</tbody></table>`;
 }
 
 async function restoreVersionFlow(id) {
-  if (!confirm('Bu sürüm geri yüklenecek. Devam edilsin mi?')) return;
-  flash('Geri yükleniyor…');
+  if (!confirm(t('confirm.restoreVersion'))) return;
+  flash(t('toast.restoring'));
   try {
     const res = await send('versions:restore', { id });
-    flash(res.message || 'Sürüm geri yüklendi.', 'ok');
+    flash(res.message || t('toast.versionRestored'), 'ok');
     await refreshAfterChange();
-  } catch (e) { flash(e.message || String(e), 'err'); }
+  } catch (e) { flash(errText(e), 'err'); }
 }
 
 async function deleteVersionFlow(id) {
-  if (!confirm('Bu sürüm silinsin mi?')) return;
-  try { await send('versions:delete', { id }); await loadVersions(); flash('Sürüm silindi.', 'ok'); }
-  catch (e) { flash(e.message || String(e), 'err'); }
+  if (!confirm(t('confirm.deleteVersion'))) return;
+  try { await send('versions:delete', { id }); await loadVersions(); flash(t('toast.versionDeleted'), 'ok'); }
+  catch (e) { flash(errText(e), 'err'); }
 }
 
 async function loadSessionVersions() {
   try {
     const res = await send('versions:list', { collection: 'sessions' });
     S.sessionVersions = (res && res.snapshots) || [];
-    renderVersionRows($('sessionVersionsContainer'), S.sessionVersions, 'Kayıtlı oturum sürümü yok.');
+    renderVersionRows($('sessionVersionsContainer'), S.sessionVersions, t('versions.emptySessions'));
     $('sessionVersionsContainer').querySelectorAll('.restore-ver-btn').forEach((b) => b.addEventListener('click', () => restoreVersionFlow(b.getAttribute('data-id'))));
     $('sessionVersionsContainer').querySelectorAll('.del-ver-btn').forEach((b) => b.addEventListener('click', () => deleteVersionFlow(b.getAttribute('data-id'))));
-  } catch (e) { $('sessionVersionsContainer').innerHTML = '<div class="empty">' + escapeHtml(e.message || String(e)) + '</div>'; }
+  } catch (e) { $('sessionVersionsContainer').innerHTML = '<div class="empty">' + escapeHtml(errText(e)) + '</div>'; }
 }
 
 // ---------- extensions ----------
@@ -364,35 +384,35 @@ function renderExtensions() {
     for (const ext of dev.extensions || []) {
       if (!ext || !ext.id || ext.id === chrome.runtime.id) continue;
       if (localMap.has(ext.id)) continue;
-      if (!S.missingExts.has(ext.id)) S.missingExts.set(ext.id, { ...ext, seenOn: dev.deviceName || 'Device' });
+      if (!S.missingExts.has(ext.id)) S.missingExts.set(ext.id, { ...ext, seenOn: dev.deviceName || t('label.device') });
     }
   }
   if (!S.missingExts.size) {
-    $('missingExtensionsContainer').innerHTML = '<div class="empty">Bu cihazda eksik eklenti yok (veya henüz diğer cihaz listesi gelmedi).</div>';
+    $('missingExtensionsContainer').innerHTML = `<div class="empty">${escapeHtml(t('ext.noMissing'))}</div>`;
   } else {
     $('missingExtensionsContainer').innerHTML = [...S.missingExts.values()].map((e) => `
       <div class="device-card">
         <div class="row between">
-          <div><div class="name">${escapeHtml(e.name || e.id)}</div><div class="meta">${escapeHtml(e.version || '')} · ${escapeHtml(e.seenOn)} cihazında kurulu · <code>${escapeHtml(e.id)}</code></div></div>
-          <button class="btn small install-ext-btn" data-id="${escapeHtml(e.id)}">Kur</button>
+          <div><div class="name">${escapeHtml(e.name || e.id)}</div><div class="meta">${e.version ? escapeHtml(e.version) + ' · ' : ''}${escapeHtml(t('ext.installedOn', { device: e.seenOn }))} · <code>${escapeHtml(e.id)}</code></div></div>
+          <button class="btn small install-ext-btn" data-id="${escapeHtml(e.id)}">${escapeHtml(t('action.install'))}</button>
         </div>
       </div>`).join('');
     $('missingExtensionsContainer').querySelectorAll('.install-ext-btn').forEach((b) => b.addEventListener('click', async () => {
       const ext = S.missingExts.get(b.getAttribute('data-id'));
       b.disabled = true;
-      try { await send('extensions:install', { ext }); flash('Mağaza sayfası açıldı: ' + (ext.name || ext.id), 'ok'); }
-      catch (e) { flash(e.message || String(e), 'err'); }
+      try { await send('extensions:install', { ext }); flash(t('toast.storeOpened', { name: ext.name || ext.id }), 'ok'); }
+      catch (e) { flash(errText(e), 'err'); }
       b.disabled = false;
     }));
   }
   // Local list
   if (!local.length) {
-    $('localExtensionsContainer').innerHTML = '<div class="empty">Eklenti listesi alınamadı.</div>';
+    $('localExtensionsContainer').innerHTML = `<div class="empty">${escapeHtml(t('ext.noLocal'))}</div>`;
   } else {
-    $('localExtensionsContainer').innerHTML = `<table><thead><tr><th>Açık</th><th>Eklenti</th><th>Sürüm</th><th>ID</th></tr></thead><tbody>${local.map((e) => `
+    $('localExtensionsContainer').innerHTML = `<table><thead><tr><th>${escapeHtml(t('table.enabled'))}</th><th>${escapeHtml(t('table.extension'))}</th><th>${escapeHtml(t('table.version'))}</th><th>ID</th></tr></thead><tbody>${local.map((e) => `
       <tr>
         <td><input type="checkbox" class="ext-toggle" data-id="${escapeHtml(e.id)}" ${e.enabled ? 'checked' : ''} ${(!e.mayDisable || e.isSelf) ? 'disabled' : ''}></td>
-        <td><b>${escapeHtml(e.name)}</b>${e.isSelf ? '<span class="badge">bu eklenti</span>' : ''}${e.installType === 'development' ? '<span class="chip warn">unpacked</span>' : ''}</td>
+        <td><b>${escapeHtml(e.name)}</b>${e.isSelf ? '<span class="badge">' + escapeHtml(t('ext.thisBadge')) + '</span>' : ''}${e.installType === 'development' ? '<span class="chip warn">unpacked</span>' : ''}</td>
         <td>${escapeHtml(e.version || '')}</td>
         <td><code>${escapeHtml(e.id)}</code></td>
       </tr>`).join('')}</tbody></table>`;
@@ -400,21 +420,21 @@ function renderExtensions() {
       cb.disabled = true;
       try {
         await send('extensions:setEnabled', { id: cb.getAttribute('data-id'), enabled: cb.checked });
-        flash('Eklenti durumu güncellendi.', 'ok');
+        flash(t('toast.extensionStateUpdated'), 'ok');
         await refreshAfterChange();
-      } catch (e) { flash(e.message || String(e), 'err'); cb.checked = !cb.checked; }
+      } catch (e) { flash(errText(e), 'err'); cb.checked = !cb.checked; }
       cb.disabled = false;
     }));
   }
   // Remote lists
   const remoteDevs = Object.values(remote.extensions || {}).filter((d) => d.deviceId !== st.deviceId);
   if (!remoteDevs.length) {
-    $('remoteExtensionsContainer').innerHTML = '<div class="empty">Diğer cihazlardan eklenti listesi yok.</div>';
+    $('remoteExtensionsContainer').innerHTML = `<div class="empty">${escapeHtml(t('ext.noRemote'))}</div>`;
   } else {
     $('remoteExtensionsContainer').innerHTML = remoteDevs.map((d) => `
       <div class="device-card">
-        <div class="row between"><div class="name">${escapeHtml(d.deviceName || 'Device')}</div><div class="meta">${(d.extensions || []).length} eklenti · ${escapeHtml(relativeTime(d.ts))}</div></div>
-        <div style="margin-top:6px">${(d.extensions || []).map((e) => `<span class="chip ${e.enabled ? 'ok' : ''}">${escapeHtml(e.name || e.id)}${e.version ? ' ' + escapeHtml(e.version) : ''}${e.enabled ? '' : ' (kapalı)'}</span>`).join('')}</div>
+        <div class="row between"><div class="name">${escapeHtml(d.deviceName || t('label.device'))}</div><div class="meta">${escapeHtml(t('ext.countMeta', { count: (d.extensions || []).length, time: relativeTime(d.ts) }))}</div></div>
+        <div style="margin-top:6px">${(d.extensions || []).map((e) => `<span class="chip ${e.enabled ? 'ok' : ''}">${escapeHtml(e.name || e.id)}${e.version ? ' ' + escapeHtml(e.version) : ''}${e.enabled ? '' : ' ' + escapeHtml(t('label.disabledSuffix'))}</span>`).join('')}</div>
       </div>`).join('');
   }
 }
@@ -435,10 +455,10 @@ function populateExtSettingsSelect() {
 function renderExtSettingsList() {
   const bundles = Object.values((S.remote && S.remote.extensionSettings) || {});
   if (!bundles.length) {
-    $('extSettingsList').innerHTML = '<div class="empty">Henüz ayar paketi yok.</div>';
+    $('extSettingsList').innerHTML = `<div class="empty">${escapeHtml(t('extsettings.noBundles'))}</div>`;
     return;
   }
-  $('extSettingsList').innerHTML = `<table><thead><tr><th>Eklenti</th><th>Etiket</th><th>Cihaz</th><th>Zaman</th><th>Boyut</th><th></th></tr></thead><tbody>${bundles.map((b) => {
+  $('extSettingsList').innerHTML = `<table><thead><tr><th>${escapeHtml(t('table.extension'))}</th><th>${escapeHtml(t('table.label'))}</th><th>${escapeHtml(t('table.device'))}</th><th>${escapeHtml(t('table.time'))}</th><th>${escapeHtml(t('table.size'))}</th><th></th></tr></thead><tbody>${bundles.map((b) => {
     const size = Math.floor((b.dataB64 || '').length * 3 / 4);
     return `<tr>
       <td><b>${escapeHtml(b.name || b.extId)}</b><br><code>${escapeHtml(b.extId)}</code></td>
@@ -446,7 +466,7 @@ function renderExtSettingsList() {
       <td>${escapeHtml(b.deviceName || '—')}</td>
       <td style="white-space:nowrap">${escapeHtml(formatTime(b.ts))}</td>
       <td>${escapeHtml(formatBytes(size))}</td>
-      <td><button class="btn small dl-extset-btn" data-ext="${escapeHtml(b.extId)}">İndir</button></td>
+      <td><button class="btn small dl-extset-btn" data-ext="${escapeHtml(b.extId)}">${escapeHtml(t('action.download'))}</button></td>
     </tr>`;
   }).join('')}</tbody></table>`;
   $('extSettingsList').querySelectorAll('.dl-extset-btn').forEach((btn) => btn.addEventListener('click', () => {
@@ -475,15 +495,16 @@ async function loadReading() {
   if (available) {
     try { local = await chrome.readingList.query({}); } catch { local = []; }
   }
-  $('readingStatus').textContent = available
-    ? `${local.length} yerel kayıt${remote ? ` · ${(remote.entries || []).length} uzak kayıt (${remote.deviceName || 'Device'})` : ' · uzak kayıt yok'}`
-    : 'chrome.readingList API bu tarayıcıda yok.';
+  let statusText = t('reading.statusLocal', { count: local.length });
+  if (remote) statusText += ' · ' + t('reading.statusRemote', { count: (remote.entries || []).length, device: remote.deviceName || t('label.device') });
+  else statusText += ' · ' + t('reading.statusNoRemote');
+  $('readingStatus').textContent = available ? statusText : t('reading.noApi');
   const renderList = (items, emptyText) => {
     if (!items.length) return `<div class="empty">${escapeHtml(emptyText)}</div>`;
-    return items.slice(0, 60).map((e) => `<div style="padding:5px 0;border-bottom:1px solid var(--border)"><button class="url-btn" data-url="${escapeHtml(e.url)}">${escapeHtml(e.title || e.url)}</button> <span class="chip ${e.hasBeenRead ? '' : 'warn'}">${e.hasBeenRead ? 'okundu' : 'okunmadı'}</span></div>`).join('');
+    return items.slice(0, 60).map((e) => `<div style="padding:5px 0;border-bottom:1px solid var(--border)"><button class="url-btn" data-url="${escapeHtml(e.url)}">${escapeHtml(e.title || e.url)}</button> <span class="chip ${e.hasBeenRead ? '' : 'warn'}">${escapeHtml(e.hasBeenRead ? t('reading.read') : t('reading.unread'))}</span></div>`).join('');
   };
-  $('readingLocal').innerHTML = renderList(local, available ? 'Okuma listesi boş.' : 'API yok.');
-  $('readingRemote').innerHTML = renderList((remote && remote.entries) || [], 'Uzak okuma listesi yok.');
+  $('readingLocal').innerHTML = renderList(local, available ? t('reading.emptyLocal') : t('reading.noApiShort'));
+  $('readingRemote').innerHTML = renderList((remote && remote.entries) || [], t('reading.emptyRemote'));
   document.querySelectorAll('#section-reading .url-btn').forEach((b) => b.addEventListener('click', () => {
     const url = b.getAttribute('data-url');
     if (isHttpUrl(url)) chrome.tabs.create({ url, active: true });
@@ -497,14 +518,14 @@ async function loadSettingsPreview() {
     const privacy = await send('settings:preview');
     const entries = Object.entries(privacy || {});
     $('settingsLocalTable').innerHTML = entries.length
-      ? `<table><thead><tr><th>Ayar</th><th>Değer</th><th>Kontrol</th></tr></thead><tbody>${entries.map(([k, v]) => `<tr><td><code>${escapeHtml(k)}</code></td><td>${escapeHtml(String(v.value))}</td><td>${escapeHtml(String(v.levelOfControl))}</td></tr>`).join('')}</tbody></table>`
-      : '<div class="empty">Desteklenen gizlilik ayarı okunamadı.</div>';
+      ? `<table><thead><tr><th>${escapeHtml(t('table.setting'))}</th><th>${escapeHtml(t('table.value'))}</th><th>${escapeHtml(t('table.control'))}</th></tr></thead><tbody>${entries.map(([k, v]) => `<tr><td><code>${escapeHtml(k)}</code></td><td>${escapeHtml(String(v.value))}</td><td>${escapeHtml(String(v.levelOfControl))}</td></tr>`).join('')}</tbody></table>`
+      : `<div class="empty">${escapeHtml(t('settings.noSettings'))}</div>`;
     const rs = S.remote && S.remote.settings;
     $('settingsRemoteInfo').textContent = rs
-      ? `Uzak son senkron: ${rs.deviceName || 'Device'} · ${relativeTime(rs.ts)} · ${rs.privacyKeys || 0} gizlilik ayarı (${rs.applied || 0} uygulandı)`
-      : 'Uzak ayar verisi yok.';
+      ? t('settings.remoteInfo', { device: rs.deviceName || t('label.device'), time: relativeTime(rs.ts), keys: rs.privacyKeys || 0, applied: rs.applied || 0 })
+      : t('settings.noRemoteData');
   } catch (e) {
-    $('settingsLocalTable').innerHTML = '<div class="empty">' + escapeHtml(e.message || String(e)) + '</div>';
+    $('settingsLocalTable').innerHTML = '<div class="empty">' + escapeHtml(errText(e)) + '</div>';
   }
 }
 
@@ -517,11 +538,11 @@ async function loadVersions() {
   try {
     const res = await send('versions:list', { collection: S.versionsCollection });
     S.versions = (res && res.snapshots) || [];
-    renderVersionRows($('versionsList'), S.versions, 'Bu koleksiyon için sürüm yok.');
+    renderVersionRows($('versionsList'), S.versions, t('versions.emptyCollection'));
     $('versionsList').querySelectorAll('.restore-ver-btn').forEach((b) => b.addEventListener('click', () => restoreVersionFlow(b.getAttribute('data-id'))));
     $('versionsList').querySelectorAll('.del-ver-btn').forEach((b) => b.addEventListener('click', () => deleteVersionFlow(b.getAttribute('data-id'))));
   } catch (e) {
-    $('versionsList').innerHTML = '<div class="empty">' + escapeHtml(e.message || String(e)) + '</div>';
+    $('versionsList').innerHTML = '<div class="empty">' + escapeHtml(errText(e)) + '</div>';
   }
 }
 
@@ -533,7 +554,7 @@ function renderDevices() {
   const devices = data.devices || [];
   const paired = st.pqPaired || {};
   if (!devices.length) {
-    $('devicesContainer').innerHTML = '<div class="empty">Cihaz listesi alınamadı.</div>';
+    $('devicesContainer').innerHTML = `<div class="empty">${escapeHtml(t('devices.noList'))}</div>`;
   } else {
     $('devicesContainer').innerHTML = devices.map((d) => {
       const isCurrent = d.id === st.deviceId || d.current;
@@ -541,35 +562,40 @@ function renderDevices() {
       return `<div class="device-card ${isCurrent ? 'current' : ''}">
         <div class="row between">
           <div>
-            <div class="name">${escapeHtml(d.name || 'Device')}${isCurrent ? '<span class="badge">bu cihaz</span>' : ''}${p ? '<span class="badge gray">PQ eşleşti</span>' : ''}</div>
-            <div class="meta">${escapeHtml(d.platform || '')} · ID <code>${escapeHtml(d.id)}</code> · son görülme ${escapeHtml(relativeTime(new Date(d.lastSeenAt).getTime()))}</div>
-            <div class="meta">PQ parmak izi: <code>${escapeHtml(d.pqFingerprint || '—')}</code>${p ? ` · eşleşme ${escapeHtml(relativeTime(p.at))}` : ''}</div>
+            <div class="name">${escapeHtml(d.name || t('label.device'))}${isCurrent ? '<span class="badge">' + escapeHtml(t('label.thisDevice')) + '</span>' : ''}${p ? '<span class="badge gray">' + escapeHtml(t('devices.pqPairedBadge')) + '</span>' : ''}</div>
+            <div class="meta">${escapeHtml(t('devices.meta', { platform: d.platform || '—', id: d.id, time: relativeTime(new Date(d.lastSeenAt).getTime()) }))}</div>
+            <div class="meta">${escapeHtml(t('devices.pqFingerprintLabel', { fp: d.pqFingerprint || '—' }))}${p ? ' · ' + escapeHtml(t('devices.pairedAt', { time: relativeTime(p.at) })) : ''}</div>
           </div>
         </div>
         ${!isCurrent ? `<div class="prefrow-actions">
-          <button class="btn small pq-pair-btn" data-id="${escapeHtml(d.id)}">PQ Eşleştir</button>
-          <button class="btn small danger revoke-dev-btn" data-id="${escapeHtml(d.id)}">Cihazı Kaldır</button>
+          <button class="btn small pq-pair-btn" data-id="${escapeHtml(d.id)}">${escapeHtml(t('action.pqPair'))}</button>
+          <button class="btn small danger revoke-dev-btn" data-id="${escapeHtml(d.id)}">${escapeHtml(t('action.revokeDevice'))}</button>
         </div>` : ''}
       </div>`;
     }).join('');
     $('devicesContainer').querySelectorAll('.pq-pair-btn').forEach((b) => b.addEventListener('click', async () => {
       b.disabled = true;
-      try { await send('pq:pair', { toDevice: b.getAttribute('data-id') }); flash('PQ zarfı gönderildi. Karşı cihaz bir sonraki senkronda doğrulayacak.', 'ok'); await refreshAfterChange(); }
-      catch (e) { flash(e.message || String(e), 'err'); }
+      try { await send('pq:pair', { toDevice: b.getAttribute('data-id') }); flash(t('toast.pqEnvelopeSent'), 'ok'); await refreshAfterChange(); }
+      catch (e) { flash(errText(e), 'err'); }
       b.disabled = false;
     }));
     $('devicesContainer').querySelectorAll('.revoke-dev-btn').forEach((b) => b.addEventListener('click', async () => {
-      if (!confirm('Bu cihazın oturumu kaldırılsın mı?')) return;
+      if (!confirm(t('confirm.revokeDevice'))) return;
       b.disabled = true;
-      try { await send('devices:revoke', { deviceId: b.getAttribute('data-id') }); flash('Cihaz kaldırıldı.', 'ok'); await refreshAfterChange(); }
-      catch (e) { flash(e.message || String(e), 'err'); }
+      try { await send('devices:revoke', { deviceId: b.getAttribute('data-id') }); flash(t('toast.deviceRevoked'), 'ok'); await refreshAfterChange(); }
+      catch (e) { flash(errText(e), 'err'); }
       b.disabled = false;
     }));
   }
   const own = devices.find((d) => d.id === st.deviceId);
   $('ownPqInfo').innerHTML = own
-    ? `Alg: <code>${escapeHtml(own.pqAlg || '')}</code> · Parmak izi: <code>${escapeHtml(own.pqFingerprint || '')}</code><br>X25519 açık anahtar: <code>${escapeHtml(own.x25519Pub || '')}</code><br>ML-KEM-768 açık anahtar (1184 B): <code>${escapeHtml((own.mlkemPub || '').slice(0, 48))}…</code>`
-    : 'Bu cihazın PQ bilgisi yok.';
+    ? t('devices.ownPq', {
+      alg: escapeHtml(own.pqAlg || ''),
+      fp: escapeHtml(own.pqFingerprint || ''),
+      x25519: escapeHtml(own.x25519Pub || ''),
+      mlkem: escapeHtml((own.mlkemPub || '').slice(0, 48)),
+    })
+    : escapeHtml(t('devices.noOwnPq'));
 }
 
 // ---------- about ----------
@@ -578,13 +604,21 @@ function renderAbout() {
   const st = S.status;
   $('aboutExtVer').textContent = st.version;
   $('aboutExtId').textContent = st.extensionId;
-  $('aboutServerVer').textContent = st.serverInfo ? (st.serverInfo.version + ' · protokol ' + st.serverInfo.protocol) : '—';
+  $('aboutServerVer').textContent = st.serverInfo ? t('about.serverVersionValue', { version: st.serverInfo.version, protocol: st.serverInfo.protocol }) : '—';
   $('aboutProtocol').textContent = st.serverInfo ? String(st.serverInfo.protocol) : '—';
   $('aboutPQ').textContent = st.serverInfo && st.serverInfo.pq ? `${st.serverInfo.pq.kem} · ${st.serverInfo.pq.cipher} · ${st.serverInfo.pq.kdf}` : 'hybrid-x25519-mlkem768 · AES-256-GCM';
   $('aboutUpdateUrl').textContent = st.connected ? st.serverUrl + '/ext/update.xml' : '—';
 }
 
 // ---------- refresh orchestration ----------
+
+function renderAllDynamic() {
+  renderSidebar();
+  renderConnect();
+  if (S.status && S.status.connected) {
+    renderOverview(); renderPrefs(); renderHistoryDeviceOptions(); renderTabsSection(); renderCurrentSessions(); renderExtensions(); populateExtSettingsSelect(); renderExtSettingsList(); renderDevices(); renderAbout();
+  }
+}
 
 async function refreshAfterChange() {
   try {
@@ -594,14 +628,10 @@ async function refreshAfterChange() {
       try { S.localExts = await send('local:extensions'); } catch { /* ignore */ }
       try { S.devicesData = await send('devices:list'); } catch { /* ignore */ }
     }
-    renderSidebar();
-    renderConnect();
-    if (S.status.connected) {
-      renderOverview(); renderPrefs(); renderHistoryDeviceOptions(); renderTabsSection(); renderCurrentSessions(); renderExtensions(); populateExtSettingsSelect(); renderExtSettingsList(); renderDevices(); renderAbout();
-    }
+    renderAllDynamic();
     await onSectionShown(S.section);
   } catch (e) {
-    flash(e.message || String(e), 'err');
+    flash(errText(e), 'err');
   }
 }
 
@@ -614,11 +644,7 @@ async function refreshAll() {
   } else {
     S.localExts = []; S.devicesData = { devices: [] };
   }
-  renderSidebar();
-  renderConnect();
-  if (S.status.connected) {
-    renderOverview(); renderPrefs(); renderHistoryDeviceOptions(); renderTabsSection(); renderCurrentSessions(); renderExtensions(); populateExtSettingsSelect(); renderExtSettingsList(); renderDevices(); renderAbout();
-  }
+  renderAllDynamic();
   let initial = S.section;
   const hash = (location.hash || '').replace(/^#/, '');
   if (!initial || (!S.status.connected && initial === 'overview')) {
@@ -627,7 +653,38 @@ async function refreshAll() {
   showSection(initial);
 }
 
+async function rerenderForLanguage() {
+  applyStaticI18n(document);
+  $('langSelect').value = getLang();
+  flash('');
+  setMsg('authMsg', '');
+  setMsg('serverInfoBox', '');
+  setMsg('extSettingsMsg', '');
+  setMsg('versionMsg', '');
+  $('historySummary').textContent = '';
+  if (S.status) {
+    renderAllDynamic();
+    await onSectionShown(S.section);
+  }
+}
+
 // ---------- static event wiring ----------
+
+$('langSelect').addEventListener('change', async () => {
+  await setLang($('langSelect').value);
+  await rerenderForLanguage();
+});
+
+// Keep other open dashboard tabs in sync when the language changes.
+try {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !changes[LANG_KEY]) return;
+    const lang = changes[LANG_KEY].newValue;
+    if (!isSupportedLang(lang) || lang === getLang()) return;
+    setCachedLang(lang);
+    rerenderForLanguage().catch(() => {});
+  });
+} catch { /* ignore */ }
 
 $('nav').addEventListener('click', (ev) => {
   const btn = ev.target.closest('.nav-item');
@@ -643,13 +700,13 @@ document.querySelectorAll('.auth-tab').forEach((b) => b.addEventListener('click'
 
 $('checkServerBtn').addEventListener('click', async () => {
   const btn = $('checkServerBtn');
-  btn.disabled = true; setMsg('serverInfoBox', 'Kontrol ediliyor…');
+  btn.disabled = true; setMsg('serverInfoBox', t('auth.checkingServer'));
   try {
     const res = await send('server:info', { serverUrl: $('serverUrl').value });
     S.serverPreview = res;
     const pq = res.info.pq || {};
-    setMsg('serverInfoBox', `OK · ${res.info.service} v${res.info.version} · kayıt: ${res.info.registration} · PQ: ${pq.kem || '?'}`, 'ok');
-  } catch (e) { setMsg('serverInfoBox', e.message || String(e), 'err'); }
+    setMsg('serverInfoBox', t('auth.serverInfoOk', { service: res.info.service, version: res.info.version, registration: registrationLabel(res.info.registration), kem: pq.kem || '?' }), 'ok');
+  } catch (e) { setMsg('serverInfoBox', errText(e), 'err'); }
   btn.disabled = false;
 });
 
@@ -657,7 +714,7 @@ async function doAuth(kind) {
   const serverUrl = $('serverUrl').value;
   const btn = kind === 'login' ? $('loginBtn') : $('registerBtn');
   btn.disabled = true;
-  setMsg('authMsg', 'Bağlanıyor…');
+  setMsg('authMsg', t('auth.connecting'));
   try {
     let res;
     if (kind === 'login') {
@@ -676,13 +733,13 @@ async function doAuth(kind) {
         deviceName: $('regDevice').value,
       });
     }
-    setMsg('authMsg', 'Bağlandı.', 'ok');
+    setMsg('authMsg', t('auth.connected'), 'ok');
     S.section = 'overview';
     await refreshAll();
     showSection('overview');
-    flash(kind === 'login' ? 'Giriş yapıldı, ilk senkron başlatıldı.' : 'Hesap oluşturuldu, ilk senkron başlatıldı.', 'ok');
+    flash(t(kind === 'login' ? 'toast.loggedIn' : 'toast.registered'), 'ok');
   } catch (e) {
-    setMsg('authMsg', e.message || String(e), 'err');
+    setMsg('authMsg', errText(e), 'err');
   }
   btn.disabled = false;
 }
@@ -690,30 +747,33 @@ $('loginBtn').addEventListener('click', () => doAuth('login'));
 $('registerBtn').addEventListener('click', () => doAuth('register'));
 
 $('logoutBtn').addEventListener('click', async () => {
-  if (!confirm('Çıkış yapılsın mı? Yerel önbellek temizlenir; sunucudaki şifreli veriler kalır.')) return;
-  try { await send('auth:logout'); S.section = 'connect'; showSection('connect'); await refreshAll(); flash('Çıkış yapıldı.', 'ok'); }
-  catch (e) { flash(e.message || String(e), 'err'); }
+  if (!confirm(t('confirm.logout'))) return;
+  try { await send('auth:logout'); S.section = 'connect'; showSection('connect'); await refreshAll(); flash(t('toast.loggedOut'), 'ok'); }
+  catch (e) { flash(errText(e), 'err'); }
 });
 
 $('changePasswordBtn').addEventListener('click', async () => {
   const np = $('newPassword').value;
-  try { await send('auth:changePassword', { newPassword: np }); $('newPassword').value = ''; flash('Şifre değiştirildi. Diğer cihazlarda yeniden giriş gerekir.', 'ok'); }
-  catch (e) { flash(e.message || String(e), 'err'); }
+  try { await send('auth:changePassword', { newPassword: np }); $('newPassword').value = ''; flash(t('toast.passwordChanged'), 'ok'); }
+  catch (e) { flash(errText(e), 'err'); }
 });
 
 async function pauseToggle() {
   if (!S.status) return;
-  try { await send('sync:pause', { paused: !S.status.paused }); await refreshAfterChange(); flash(S.status.paused ? 'Devam edildi.' : 'Duraklatıldı.', 'ok'); }
-  catch (e) { flash(e.message || String(e), 'err'); }
+  try {
+    await send('sync:pause', { paused: !S.status.paused });
+    await refreshAfterChange();
+    flash(t(S.status.paused ? 'toast.paused' : 'toast.resumed'), 'ok');
+  } catch (e) { flash(errText(e), 'err'); }
 }
 $('accSyncBtn').addEventListener('click', async () => {
-  try { await send('sync:now'); await refreshAfterChange(); flash('Senkronize edildi.', 'ok'); }
-  catch (e) { flash(e.message || String(e), 'err'); }
+  try { await send('sync:now'); await refreshAfterChange(); flash(t('toast.synced'), 'ok'); }
+  catch (e) { flash(errText(e), 'err'); }
 });
 $('accPauseBtn').addEventListener('click', pauseToggle);
 $('ovSyncBtn').addEventListener('click', async () => {
-  try { await send('sync:now'); await refreshAfterChange(); flash('Senkronize edildi.', 'ok'); }
-  catch (e) { flash(e.message || String(e), 'err'); }
+  try { await send('sync:now'); await refreshAfterChange(); flash(t('toast.synced'), 'ok'); }
+  catch (e) { flash(errText(e), 'err'); }
 });
 $('ovPauseBtn').addEventListener('click', pauseToggle);
 $('ovRefreshBtn').addEventListener('click', () => refreshAfterChange());
@@ -721,27 +781,31 @@ document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('clic
 
 $('prefLiveMode').addEventListener('change', async () => {
   try { await send('sync:prefs', { prefs: { liveTabsMode: $('prefLiveMode').value } }); await refreshAfterChange(); }
-  catch (e) { flash(e.message || String(e), 'err'); }
+  catch (e) { flash(errText(e), 'err'); }
 });
 
-$('historySearchBtn').addEventListener('click', () => loadHistory().catch((e) => flash(e.message || String(e), 'err')));
-$('historyQuery').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') loadHistory().catch((e) => flash(e.message || String(e), 'err')); });
+$('historySearchBtn').addEventListener('click', () => loadHistory().catch((e) => flash(errText(e), 'err')));
+$('historyQuery').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') loadHistory().catch((e) => flash(errText(e), 'err')); });
 $('historyDevice').addEventListener('change', () => loadHistory().catch(() => {}));
 async function backfill(days) {
-  setMsg('historySummary', 'Geçmiş taranıyor…');
+  setMsg('historySummary', t('history.scanning'));
   try {
     const res = await send('history:backfill', { days });
-    flash(`${res.added} yeni kayıt arşive eklendi; ${res.pending} kayıt yüklenmeyi bekliyor.`, 'ok');
+    flash(t('toast.historyBackfilled', { added: res.added, pending: res.pending }), 'ok');
     await refreshAfterChange();
     await loadHistory();
-  } catch (e) { setMsg('historySummary', e.message || String(e), 'err'); }
+  } catch (e) { setMsg('historySummary', errText(e), 'err'); }
 }
 $('historyBackfill7').addEventListener('click', () => backfill(7));
 $('historyBackfill90').addEventListener('click', () => backfill(90));
 
-async function publishCollection(col, label) {
-  try { await send('sync:markDirty', { collection: col }); flash((label || col) + ' yayınlandı.', 'ok'); await refreshAfterChange(); }
-  catch (e) { flash(e.message || String(e), 'err'); }
+async function publishCollection(col, labelKey) {
+  try {
+    await send('sync:markDirty', { collection: col });
+    const label = labelKey ? t(labelKey) : collectionLabel(col);
+    flash(t('toast.collectionPublished', { collection: label }), 'ok');
+    await refreshAfterChange();
+  } catch (e) { flash(errText(e), 'err'); }
 }
 $('publishOpenTabsBtn').addEventListener('click', () => publishCollection('open_tabs'));
 $('publishLiveTabsBtn').addEventListener('click', () => publishCollection('live_tabs'));
@@ -749,19 +813,19 @@ $('closeMirrorsBtn').addEventListener('click', async () => {
   try {
     const live = Object.keys((S.remote && S.remote.liveTabs) || {}).filter((id) => id !== S.status.deviceId);
     for (const id of live) await send('mirror:close', { deviceId: id });
-    flash('Ayna pencereleri kapatıldı.', 'ok');
-  } catch (e) { flash(e.message || String(e), 'err'); }
+    flash(t('toast.mirrorsClosed'), 'ok');
+  } catch (e) { flash(errText(e), 'err'); }
 });
 
 $('saveSessionVersionBtn').addEventListener('click', async () => {
   const btn = $('saveSessionVersionBtn');
   btn.disabled = true;
   try {
-    await send('versions:create', { collection: 'sessions', label: $('sessionLabel').value || 'Oturum' });
+    await send('versions:create', { collection: 'sessions', label: $('sessionLabel').value || t('label.session') });
     $('sessionLabel').value = '';
-    flash('Oturum kaydedildi.', 'ok');
+    flash(t('toast.sessionSaved'), 'ok');
     await loadSessionVersions();
-  } catch (e) { flash(e.message || String(e), 'err'); }
+  } catch (e) { flash(errText(e), 'err'); }
   btn.disabled = false;
 });
 $('refreshSessionVersions').addEventListener('click', () => loadSessionVersions());
@@ -775,7 +839,7 @@ $('extSettingsFile').addEventListener('change', async () => {
   const f = $('extSettingsFile').files && $('extSettingsFile').files[0];
   if (!f) return;
   try { $('extSettingsText').value = await f.text(); if (!$('extSettingsLabel').value) $('extSettingsLabel').value = f.name; }
-  catch (e) { setMsg('extSettingsMsg', e.message || String(e), 'err'); }
+  catch (e) { setMsg('extSettingsMsg', errText(e), 'err'); }
 });
 $('extSettingsUploadBtn').addEventListener('click', async () => {
   const extId = $('extSettingsExt').value;
@@ -783,34 +847,34 @@ $('extSettingsUploadBtn').addEventListener('click', async () => {
   const label = $('extSettingsLabel').value;
   const dataText = $('extSettingsText').value;
   const btn = $('extSettingsUploadBtn');
-  btn.disabled = true; setMsg('extSettingsMsg', 'Şifreleniyor ve yükleniyor…');
+  btn.disabled = true; setMsg('extSettingsMsg', t('extsettings.encrypting'));
   try {
     await send('ext:settings:upload', { extId, name, label, dataText });
     $('extSettingsText').value = ''; $('extSettingsFile').value = ''; $('extSettingsLabel').value = '';
-    setMsg('extSettingsMsg', 'Ayar paketi yüklendi.', 'ok');
+    setMsg('extSettingsMsg', t('toast.bundleUploaded'), 'ok');
     S.remote = await send('remote:get');
     renderExtSettingsList();
-  } catch (e) { setMsg('extSettingsMsg', e.message || String(e), 'err'); }
+  } catch (e) { setMsg('extSettingsMsg', errText(e), 'err'); }
   btn.disabled = false;
 });
 
-$('readingSyncNowBtn').addEventListener('click', () => publishCollection('reading_list', 'Okuma listesi'));
+$('readingSyncNowBtn').addEventListener('click', () => publishCollection('reading_list', 'col.reading_list'));
 $('readingRefreshBtn').addEventListener('click', () => { refreshAfterChange().then(() => loadReading()); });
 
-$('settingsPushBtn').addEventListener('click', () => publishCollection('settings', 'Gizlilik ayarları'));
+$('settingsPushBtn').addEventListener('click', () => publishCollection('settings', 'col.privacySettings'));
 $('settingsRefreshBtn').addEventListener('click', () => refreshAfterChange().then(() => loadSettingsPreview()));
 
 $('versionCollection').addEventListener('change', () => loadVersions());
 $('versionsRefreshBtn').addEventListener('click', () => loadVersions());
 $('versionSaveBtn').addEventListener('click', async () => {
   const btn = $('versionSaveBtn');
-  btn.disabled = true; setMsg('versionMsg', 'Sürüm oluşturuluyor…');
+  btn.disabled = true; setMsg('versionMsg', t('versions.creating'));
   try {
-    await send('versions:create', { collection: $('versionCollection').value, label: $('versionLabel').value || 'Manuel sürüm' });
+    await send('versions:create', { collection: $('versionCollection').value, label: $('versionLabel').value || t('label.manualVersion') });
     $('versionLabel').value = '';
-    setMsg('versionMsg', 'Sürüm kaydedildi.', 'ok');
+    setMsg('versionMsg', t('toast.versionSaved'), 'ok');
     await loadVersions();
-  } catch (e) { setMsg('versionMsg', e.message || String(e), 'err'); }
+  } catch (e) { setMsg('versionMsg', errText(e), 'err'); }
   btn.disabled = false;
 });
 
@@ -821,11 +885,16 @@ window.addEventListener('hashchange', () => {
 
 (async () => {
   try {
+    await initI18n();
+    applyStaticI18n(document);
+    $('langSelect').value = getLang();
+  } catch { /* ignore */ }
+  try {
     $('serverUrl').value = $('serverUrl').value || '';
   } catch { /* ignore */ }
   try {
     await refreshAll();
   } catch (e) {
-    flash(e.message || String(e), 'err');
+    flash(errText(e), 'err');
   }
 })();

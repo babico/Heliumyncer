@@ -1,4 +1,6 @@
 // Extension list / state helpers (chrome.management) + install links.
+import { LError } from './i18n.js';
+
 export const CWS_DETAIL_PREFIX = 'https://chromewebstore.google.com/detail/';
 
 export async function listLocalExtensions() {
@@ -48,7 +50,7 @@ export function installUrlFor(ext) {
 
 export async function openInstallPage(ext) {
   const url = installUrlFor(ext);
-  if (!url) throw new Error('Bu eklenti için kurulum adresi bulunamadı');
+  if (!url) throw LError('err.installUrlNotFound');
   await chrome.tabs.create({ url, active: true });
   return url;
 }

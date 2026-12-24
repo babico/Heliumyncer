@@ -14,6 +14,7 @@ import {
   ALARM_SYNC, SYNC_MINUTES, DEFAULT_PREFS, uuid, platformName, defaultDeviceName,
   clampString, sleep, bytesToB64, b64ToBytes, isHttpUrl,
 } from './util.js';
+import { t, LError } from './i18n.js';
 
 const BOOT_KEY = 'hs.bootstrapped';
 let syncPromise = null;
@@ -26,33 +27,33 @@ const MAX_ENTRY_SYNC_PASSES = 4;
 
 export function normalizeServerUrl(raw) {
   let s = String(raw || '').trim().replace(/\/+$/, '');
-  if (!s) throw new Error('Sunucu adresi gerekli');
+  if (!s) throw LError('err.serverRequired');
   if (!/^https?:\/\//i.test(s)) {
     const host = s.split('/')[0].split(':')[0];
     const local = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(host);
     s = (local ? 'http://' : 'https://') + s;
   }
   let u;
-  try { u = new URL(s); } catch { throw new Error('Sunucu adresi geçersiz: ' + raw); }
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('Sunucu adresi http:// veya https:// olmalı');
+  try { u = new URL(s); } catch { throw LError('err.serverInvalid', { value: raw }); }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') throw LError('err.serverScheme');
   return u.origin + (u.pathname === '/' ? '' : u.pathname.replace(/\/+$/, ''));
 }
 
 export async function fetchServerInfo(serverUrl) {
   const url = normalizeServerUrl(serverUrl);
   const info = await new Api(url).info();
-  if (!info || info.service !== 'helium-syncer') throw new Error('Bu adres bir Heliumyncer sunucusu değil');
+  if (!info || info.service !== 'helium-syncer') throw LError('err.notHeliumyncer');
   return { url, info };
 }
 
 function validateUsername(u) {
   u = String(u || '').trim().toLowerCase();
-  if (!/^[a-z0-9][a-z0-9_.-]{2,31}$/.test(u)) throw new Error('Kullanıcı adı 3-32 karakter olmalı (a-z, 0-9, _ . -)');
+  if (!/^[a-z0-9][a-z0-9_.-]{2,31}$/.test(u)) throw LError('err.usernameInvalid');
   return u;
 }
 
 function validatePassword(p) {
-  if (typeof p !== 'string' || p.length < 8) throw new Error('Şifre en az 8 karakter olmalı');
+  if (typeof p !== 'string' || p.length < 8) throw LError('err.passwordMin');
   return p;
 }
 
@@ -99,8 +100,8 @@ export async function registerAccount({ serverUrl, username, password, invite, d
   const uname = validateUsername(username);
   const pass = validatePassword(password);
   const { url, info } = await fetchServerInfo(serverUrl);
-  if (info.registration === 'closed') throw new Error('Sunucuda kayıt kapalı');
-  if (info.registration === 'invite' && !String(invite || '').trim()) throw new Error('Davet kodu gerekli');
+  if (info.registration === 'closed') throw LError('err.registrationClosed');
+  if (info.registration === 'invite' && !String(invite || '').trim()) throw LError('err.inviteRequired');
 
   const saltB64 = stdB64(Crypto.randomBytes(16));
   const keys = await Crypto.deriveKeys(pass, saltB64);
@@ -179,7 +180,7 @@ export async function loginAccount({ serverUrl, username, password, deviceName }
   try {
     adkBytes = await Crypto.unwrapADK(res.pwWrap, keys.pwKey);
   } catch {
-    throw new Error('Şifre çözülemedi (yanlış şifre veya bozuk anahtar paketi)');
+    throw LError('err.unwrapFailed');
   }
   const fresh = defaultConfig();
   fresh.serverUrl = url;
@@ -224,7 +225,7 @@ export async function logoutAccount() {
 
 export async function changePassword(newPassword) {
   const cfg = await getConfig();
-  if (!cfg.connected) throw new Error('Bağlı değil');
+  if (!cfg.connected) throw LError('err.notConnected');
   const pass = validatePassword(newPassword);
   const keys = await Crypto.deriveKeys(pass, cfg.salt);
   const adkBytes = b64ToBytes(cfg.adk);
@@ -352,7 +353,7 @@ async function processInbox(cfg, api, adk) {
             try {
               await chrome.notifications.create('hs-send-' + item.id, {
                 type: 'basic', iconUrl: 'icons/icon128.png', title: 'Heliumyncer',
-                message: 'Sekme açıldı: ' + clampString(payload.title || payload.url, 140),
+                message: t('notify.tabOpened', { title: clampString(payload.title || payload.url, 140) }),
                 silent: true,
               });
             } catch { /* notifications may be disabled */ }
@@ -376,16 +377,21 @@ async function processEnvelopes(cfg, api, adk) {
   for (const env of envs) {
     try {
       const opened = await Crypto.openHybridEnvelope(env, cfg.deviceKeys);
-      if (!opened || opened.length !== adkBytes.length) throw new Error('anahtar boyutu uyuşmuyor');
+      if (!opened || opened.length !== adkBytes.length) throw LError('err.keySizeMismatch');
       let diff = 0;
       for (let i = 0; i < opened.length; i++) diff |= opened[i] ^ adkBytes[i];
-      if (diff !== 0) throw new Error('ADK eşleşmiyor');
+      if (diff !== 0) throw LError('err.adkMismatch');
       updatedCfg.pqPaired = updatedCfg.pqPaired || {};
       updatedCfg.pqPaired[env.fromDevice] = { at: Date.now(), alg: env.alg, verified: true };
       pairedChanged = true;
       await api.deleteEnvelope(env.id);
     } catch (e) {
-      await chrome.storage.local.set({ 'hs.lastEnvelopeError': { id: env.id, fromDevice: env.fromDevice, message: String(e && e.message || e), at: Date.now() } });
+      await chrome.storage.local.set({
+        'hs.lastEnvelopeError': {
+          id: env.id, fromDevice: env.fromDevice, message: String(e && e.message || e),
+          i18nKey: (e && e.i18nKey) || '', i18nParams: (e && e.i18nParams) || null, at: Date.now(),
+        },
+      });
     }
   }
   if (pairedChanged) await setConfig(updatedCfg);
@@ -414,10 +420,14 @@ async function syncNowInternal(opts = {}) {
     await processInbox(cfg, api, adk);
     await processEnvelopes(cfg, api, adk);
     await flushDirty(cfg, api, adk);
-    await patchConfig({ lastSyncAt: Date.now(), lastError: '' });
+    await patchConfig({ lastSyncAt: Date.now(), lastError: '', lastErrorKey: '', lastErrorParams: null });
     await updateBadge(cfg);
   } catch (e) {
-    await patchConfig({ lastError: String(e && e.message ? e.message : e) });
+    await patchConfig({
+      lastError: String(e && e.message ? e.message : e),
+      lastErrorKey: (e && e.i18nKey) || '',
+      lastErrorParams: (e && e.i18nParams) || null,
+    });
     await updateBadge(cfg0);
     throw e;
   }
@@ -517,6 +527,8 @@ export async function status() {
     lastSeq: cfg.lastSeq || 0,
     lastSyncAt: cfg.lastSyncAt || 0,
     lastError: cfg.lastError || '',
+    lastErrorKey: cfg.lastErrorKey || '',
+    lastErrorParams: cfg.lastErrorParams || null,
     prefs: cfg.prefs,
     pqPaired: cfg.pqPaired || {},
     serverInfo: cfg.serverInfo || null,
@@ -591,11 +603,11 @@ export async function setPrefs(patch) {
 
 export async function sendTabToDevice(toDevice, tab) {
   const cfg = await getConfig();
-  if (!cfg.connected) throw new Error('Bağlı değil');
-  if (!cfg.prefs.sendTab) throw new Error('Sekme gönderme kapalı');
-  if (!toDevice) throw new Error('Hedef cihaz seçilmedi');
+  if (!cfg.connected) throw LError('err.notConnected');
+  if (!cfg.prefs.sendTab) throw LError('err.sendTabDisabled');
+  if (!toDevice) throw LError('err.targetDeviceMissing');
   const info = Tabs.activeTabInfo(tab || {});
-  if (!isHttpUrl(info.url)) throw new Error('Geçerli bir http(s) sekmesi yok');
+  if (!isHttpUrl(info.url)) throw LError('err.noValidTab');
   const adk = b64ToBytes(cfg.adk);
   const data = await Crypto.sealCollection(adk, 'send_tab', info);
   const api = new Api(cfg.serverUrl, cfg.token);
@@ -610,12 +622,12 @@ export async function sendCurrentTab(toDevice) {
 
 export async function pqPairDevice(toDeviceId) {
   const cfg = await getConfig();
-  if (!cfg.connected) throw new Error('Bağlı değil');
-  if (!toDeviceId || toDeviceId === cfg.deviceId) throw new Error('Başka bir cihaz seç');
+  if (!cfg.connected) throw LError('err.notConnected');
+  if (!toDeviceId || toDeviceId === cfg.deviceId) throw LError('err.chooseAnotherDevice');
   const api = new Api(cfg.serverUrl, cfg.token);
   const res = await api.getDevices();
   const target = (res.devices || []).find((d) => d.id === toDeviceId);
-  if (!target) throw new Error('Hedef cihaz bulunamadı');
+  if (!target) throw LError('err.targetDeviceNotFound');
   const adk = b64ToBytes(cfg.adk);
   const env = await Crypto.makeHybridEnvelope(adk, { x25519Pub: target.x25519Pub, mlkemPub: target.mlkemPub });
   await api.createEnvelope({ to: toDeviceId, ...env });
@@ -640,11 +652,11 @@ export async function revokeDevice(deviceId) {
 
 export async function createVersion(collection, label) {
   const cfg = await getConfig();
-  if (!cfg.connected) throw new Error('Bağlı değil');
+  if (!cfg.connected) throw LError('err.notConnected');
   const adk = b64ToBytes(cfg.adk);
   const api = new Api(cfg.serverUrl, cfg.token);
   const { data } = await C.buildVersionSnapshot(cfg, adk, collection);
-  const snap = await api.createSnapshot(collection, clampString(label || 'Manuel sürüm', 160), data);
+  const snap = await api.createSnapshot(collection, clampString(label || t('label.manualVersion'), 160), data);
   // Keep the newest 30 versions per collection.
   try {
     const list = await api.listSnapshots(collection);
@@ -663,7 +675,7 @@ export async function listVersions(collection) {
 
 export async function restoreVersion(id) {
   const cfg = await getConfig();
-  if (!cfg.connected) throw new Error('Bağlı değil');
+  if (!cfg.connected) throw LError('err.notConnected');
   const adk = b64ToBytes(cfg.adk);
   const api = new Api(cfg.serverUrl, cfg.token);
   const snap = await api.getSnapshot(id);
@@ -685,7 +697,7 @@ export async function deleteVersion(id) {
 
 export async function uploadExtensionSettings(payload) {
   const cfg = await getConfig();
-  if (!cfg.connected) throw new Error('Bağlı değil');
+  if (!cfg.connected) throw LError('err.notConnected');
   const adk = b64ToBytes(cfg.adk);
   const api = new Api(cfg.serverUrl, cfg.token);
   return await C.uploadExtensionSettings(cfg, api, adk, payload);

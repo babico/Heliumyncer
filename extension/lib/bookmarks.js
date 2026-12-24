@@ -1,6 +1,7 @@
 // Bookmark tree serialization, merge and apply helpers.
 // Local Chromium bookmark IDs are not stable across devices, so the synced
 // representation is a portable tree: { v:1, roots:[{slot,title,children:[...]}] }.
+import { LError } from './i18n.js';
 
 let suppressUntil = 0;
 
@@ -59,11 +60,11 @@ async function createChildren(parentId, nodes) {
 }
 
 export async function applyBookmarkTree(payload) {
-  if (!payload || !Array.isArray(payload.roots)) throw new Error('Bookmarks verisi geçersiz');
+  if (!payload || !Array.isArray(payload.roots)) throw LError('err.invalidBookmarks');
   suppressBookmarkEvents(2500);
   const tree = await chrome.bookmarks.getTree();
   const rootNode = tree && tree[0];
-  if (!rootNode) throw new Error('Yer imi kökü bulunamadı');
+  if (!rootNode) throw LError('err.bookmarkRootNotFound');
   const localRoots = rootNode.children || [];
   for (const r of payload.roots) {
     const localRoot = localRoots[r.slot] || localRoots.find((x) => x.title === r.title);

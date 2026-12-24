@@ -1,4 +1,6 @@
 // Thin fetch wrapper around the Heliumyncer server API.
+import { t, hasKey } from './i18n.js';
+
 export class ApiError extends Error {
   constructor(status, code, message) {
     super(message || code || ('HTTP ' + status));
@@ -15,7 +17,11 @@ export class Api {
   }
 
   async request(method, path, body, opts = {}) {
-    if (!this.baseUrl) throw new ApiError(0, 'no_server', 'Sunucu adresi ayarlanmamış');
+    if (!this.baseUrl) {
+      const err = new ApiError(0, 'no_server', t('err.noServer'));
+      err.i18nKey = 'err.noServer';
+      throw err;
+    }
     const headers = {};
     if (this.token) headers.Authorization = 'Bearer ' + this.token;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -30,7 +36,11 @@ export class Api {
       });
     } catch (e) {
       if (e && e.name === 'AbortError') throw e;
-      throw new ApiError(0, 'network_error', 'Sunucuya ulaşılamadı: ' + (e && e.message ? e.message : e));
+      const reason = (e && e.message ? e.message : String(e));
+      const err = new ApiError(0, 'network_error', t('err.network', { reason }));
+      err.i18nKey = 'err.network';
+      err.i18nParams = { reason };
+      throw err;
     }
     const text = await resp.text();
     let data = null;
@@ -39,7 +49,14 @@ export class Api {
     }
     if (!resp.ok) {
       const err = data && data.error ? data.error : {};
-      throw new ApiError(resp.status, err.code || 'http_' + resp.status, err.message || ('Sunucu hatası (' + resp.status + ')'));
+      const code = err.code || 'http_' + resp.status;
+      const key = 'server.' + code;
+      if (hasKey(key)) {
+        const localized = new ApiError(resp.status, code, t(key));
+        localized.i18nKey = key;
+        throw localized;
+      }
+      throw new ApiError(resp.status, code, err.message || t('err.serverStatus', { status: resp.status }));
     }
     return data;
   }

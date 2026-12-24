@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Heliumyncer — Ayarlar</title>
+<title data-i18n="title.options">Heliumyncer — Settings</title>
 <link rel="stylesheet" href="options.css">
 </head>
 <body>
@@ -17,24 +17,31 @@
       </div>
     </div>
     <nav id="nav">
-      <button class="nav-item" data-section="overview">Genel</button>
-      <button class="nav-item" data-section="connect">Bağlantı &amp; Hesap</button>
-      <div class="nav-sep">Senkronizasyon</div>
-      <button class="nav-item" data-section="sync">Kapsam &amp; Tercihler</button>
-      <button class="nav-item" data-section="history">Geçmiş</button>
-      <button class="nav-item" data-section="tabs">Açık Sekmeler &amp; Canlı</button>
-      <button class="nav-item" data-section="sessions">Oturumlar</button>
-      <button class="nav-item" data-section="extensions">Eklentiler</button>
-      <button class="nav-item" data-section="extsettings">Eklenti Ayarları</button>
-      <button class="nav-item" data-section="reading">Okuma Listesi</button>
-      <button class="nav-item" data-section="settings">Ayarlar</button>
-      <button class="nav-item" data-section="versions">Sürümler</button>
-      <div class="nav-sep">Güvenlik</div>
-      <button class="nav-item" data-section="devices">Cihazlar &amp; PQ</button>
-      <button class="nav-item" data-section="about">Hakkında</button>
+      <button class="nav-item" data-section="overview" data-i18n="nav.overview">Overview</button>
+      <button class="nav-item" data-section="connect" data-i18n="nav.connect">Connection &amp; Account</button>
+      <div class="nav-sep" data-i18n="nav.syncSection">Sync</div>
+      <button class="nav-item" data-section="sync" data-i18n="nav.sync">Scope &amp; Preferences</button>
+      <button class="nav-item" data-section="history" data-i18n="nav.history">History</button>
+      <button class="nav-item" data-section="tabs" data-i18n="nav.tabs">Open Tabs &amp; Live</button>
+      <button class="nav-item" data-section="sessions" data-i18n="nav.sessions">Sessions</button>
+      <button class="nav-item" data-section="extensions" data-i18n="nav.extensions">Extensions</button>
+      <button class="nav-item" data-section="extsettings" data-i18n="nav.extsettings">Extension Settings</button>
+      <button class="nav-item" data-section="reading" data-i18n="nav.reading">Reading List</button>
+      <button class="nav-item" data-section="settings" data-i18n="nav.settings">Settings</button>
+      <button class="nav-item" data-section="versions" data-i18n="nav.versions">Versions</button>
+      <div class="nav-sep" data-i18n="nav.securitySection">Security</div>
+      <button class="nav-item" data-section="devices" data-i18n="nav.devices">Devices &amp; PQ</button>
+      <button class="nav-item" data-section="about" data-i18n="nav.about">About</button>
     </nav>
     <div class="sidebar-foot">
-      <span id="sidebarStatus" class="pill">bağlı değil</span>
+      <div class="lang-row">
+        <label for="langSelect" data-i18n="lang.label">Language</label>
+        <select id="langSelect">
+          <option value="en" data-i18n="lang.en">English</option>
+          <option value="tr" data-i18n="lang.tr">Turkish</option>
+        </select>
+      </div>
+      <span id="sidebarStatus" class="pill" data-i18n="status.notConnected">Not connected</span>
     </div>
   </aside>
 
@@ -43,63 +50,63 @@
 
     <!-- CONNECT -->
     <section class="section" id="section-connect">
-      <h1>Bağlantı &amp; Hesap</h1>
-      <p class="lead">Heliumyncer kendi sunucunda çalışır. Şifren cihazdan çıkmaz: veriler AES-256-GCM ile şifrelenir, sunucu yalnızca ciphertext görür.</p>
+      <h1 data-i18n="nav.connect">Connection &amp; Account</h1>
+      <p class="lead" data-i18n="connect.lead">Heliumyncer runs on your own server. Your password never leaves the device: data is encrypted with AES-256-GCM, and the server only sees ciphertext.</p>
 
       <div id="accountBox" class="card hidden">
-        <h2>Bağlı hesap</h2>
+        <h2 data-i18n="connect.connectedAccount">Connected account</h2>
         <dl class="kv">
-          <dt>Sunucu</dt><dd id="accServer">—</dd>
-          <dt>Kullanıcı</dt><dd id="accUser">—</dd>
-          <dt>Cihaz</dt><dd id="accDevice">—</dd>
-          <dt>Cihaz ID</dt><dd><code id="accDeviceId">—</code></dd>
+          <dt data-i18n="field.server">Server</dt><dd id="accServer">—</dd>
+          <dt data-i18n="field.user">User</dt><dd id="accUser">—</dd>
+          <dt data-i18n="field.device">Device</dt><dd id="accDevice">—</dd>
+          <dt data-i18n="field.deviceId">Device ID</dt><dd><code id="accDeviceId">—</code></dd>
         </dl>
         <div class="row wrap">
-          <button class="btn" id="accSyncBtn">Şimdi Senkronize Et</button>
-          <button class="btn" id="accPauseBtn">Duraklat</button>
-          <button class="btn danger" id="logoutBtn">Çıkış Yap</button>
+          <button class="btn" id="accSyncBtn" data-i18n="action.syncNow">Sync now</button>
+          <button class="btn" id="accPauseBtn" data-i18n="action.pause">Pause</button>
+          <button class="btn danger" id="logoutBtn" data-i18n="action.logout">Sign out</button>
         </div>
         <details class="details">
-          <summary>Şifre değiştir</summary>
+          <summary data-i18n="connect.changePassword">Change password</summary>
           <div class="row wrap">
-            <input type="password" id="newPassword" placeholder="Yeni şifre (en az 8 karakter)" autocomplete="new-password">
-            <button class="btn" id="changePasswordBtn">Şifreyi Değiştir</button>
+            <input type="password" id="newPassword" data-i18n-placeholder="placeholder.newPassword" placeholder="New password (at least 8 characters)" autocomplete="new-password">
+            <button class="btn" id="changePasswordBtn" data-i18n="connect.changePasswordBtn">Change password</button>
           </div>
-          <p class="hint">Şifre değişince veriler aynı kalır; yalnızca anahtar paketi yeni şifreyle sarılır ve diğer cihazların oturumu kapanır.</p>
+          <p class="hint" data-i18n="connect.changePasswordHint">Changing the password keeps your data; only the key bundle is wrapped with the new password and other devices are signed out.</p>
         </details>
       </div>
 
       <div id="connectBox" class="card">
-        <h2>Sunucuya bağlan</h2>
+        <h2 data-i18n="connect.connectServer">Connect to server</h2>
         <div class="field">
-          <label for="serverUrl">Sunucu adresi</label>
+          <label for="serverUrl" data-i18n="field.serverAddress">Server address</label>
           <input type="url" id="serverUrl" placeholder="http://192.168.1.10:8799" autocomplete="off">
         </div>
         <div class="row wrap">
-          <button class="btn" id="checkServerBtn">Sunucuyu Kontrol Et</button>
+          <button class="btn" id="checkServerBtn" data-i18n="action.checkServer">Check server</button>
           <span id="serverInfoBox" class="hint"></span>
         </div>
         <div class="auth-tabs">
-          <button class="auth-tab active" data-auth="login">Giriş Yap</button>
-          <button class="auth-tab" data-auth="register">Hesap Oluştur</button>
+          <button class="auth-tab active" data-auth="login" data-i18n="auth.login">Sign in</button>
+          <button class="auth-tab" data-auth="register" data-i18n="auth.register">Create account</button>
         </div>
         <div id="authLogin">
           <div class="grid2">
-            <div class="field"><label for="loginUser">Kullanıcı adı</label><input type="text" id="loginUser" autocomplete="username" placeholder="kullanici"></div>
-            <div class="field"><label for="loginPass">Şifre</label><input type="password" id="loginPass" autocomplete="current-password" placeholder="••••••••"></div>
-            <div class="field"><label for="loginDevice">Cihaz adı</label><input type="text" id="loginDevice" placeholder="Ev PC"></div>
+            <div class="field"><label for="loginUser" data-i18n="field.username">Username</label><input type="text" id="loginUser" autocomplete="username" data-i18n-placeholder="placeholder.username" placeholder="username"></div>
+            <div class="field"><label for="loginPass" data-i18n="field.password">Password</label><input type="password" id="loginPass" autocomplete="current-password" placeholder="••••••••"></div>
+            <div class="field"><label for="loginDevice" data-i18n="field.deviceName">Device name</label><input type="text" id="loginDevice" data-i18n-placeholder="placeholder.deviceName" placeholder="Home PC"></div>
           </div>
-          <button class="btn primary" id="loginBtn">Giriş Yap</button>
+          <button class="btn primary" id="loginBtn" data-i18n="auth.login">Sign in</button>
         </div>
         <div id="authRegister" class="hidden">
           <div class="grid2">
-            <div class="field"><label for="regUser">Kullanıcı adı</label><input type="text" id="regUser" autocomplete="username" placeholder="kullanici"></div>
-            <div class="field"><label for="regPass">Şifre</label><input type="password" id="regPass" autocomplete="new-password" placeholder="en az 8 karakter"></div>
-            <div class="field"><label for="regInvite">Davet kodu</label><input type="text" id="regInvite" placeholder="XXXX-XXXX-XXXX" autocomplete="off"></div>
-            <div class="field"><label for="regDevice">Cihaz adı</label><input type="text" id="regDevice" placeholder="Ev PC"></div>
+            <div class="field"><label for="regUser" data-i18n="field.username">Username</label><input type="text" id="regUser" autocomplete="username" data-i18n-placeholder="placeholder.username" placeholder="username"></div>
+            <div class="field"><label for="regPass" data-i18n="field.password">Password</label><input type="password" id="regPass" autocomplete="new-password" data-i18n-placeholder="placeholder.minPassword" placeholder="at least 8 characters"></div>
+            <div class="field"><label for="regInvite" data-i18n="field.inviteCode">Invite code</label><input type="text" id="regInvite" placeholder="XXXX-XXXX-XXXX" autocomplete="off"></div>
+            <div class="field"><label for="regDevice" data-i18n="field.deviceName">Device name</label><input type="text" id="regDevice" data-i18n-placeholder="placeholder.deviceName" placeholder="Home PC"></div>
           </div>
-          <p class="hint">Davet kodu sunucu loglarındadır: <code>docker logs helium-syncer</code> veya <code>helium-syncer invite</code>.</p>
-          <button class="btn primary" id="registerBtn">Hesap Oluştur</button>
+          <p class="hint" data-i18n-html="connect.inviteHint">The invite code is in the server logs: <code>docker logs helium-syncer</code> or <code>helium-syncer invite</code>.</p>
+          <button class="btn primary" id="registerBtn" data-i18n="auth.register">Create account</button>
         </div>
         <div id="authMsg" class="note"></div>
       </div>
@@ -107,64 +114,64 @@
 
     <!-- OVERVIEW -->
     <section class="section hidden" id="section-overview">
-      <h1>Genel</h1>
-      <p class="lead">Senkronizasyon durumu ve özet.</p>
+      <h1 data-i18n="nav.overview">Overview</h1>
+      <p class="lead" data-i18n="overview.lead">Sync status and summary.</p>
       <div class="stats" id="overviewStats"></div>
       <div class="card">
         <div class="row wrap">
-          <button class="btn primary" id="ovSyncBtn">Şimdi Senkronize Et</button>
-          <button class="btn" id="ovPauseBtn">Duraklat</button>
-          <button class="btn" id="ovRefreshBtn">Yenile</button>
+          <button class="btn primary" id="ovSyncBtn" data-i18n="action.syncNow">Sync now</button>
+          <button class="btn" id="ovPauseBtn" data-i18n="action.pause">Pause</button>
+          <button class="btn" id="ovRefreshBtn" data-i18n="action.refresh">Refresh</button>
         </div>
         <div id="overviewError" class="note err hidden"></div>
         <div id="overviewErrors" class="note"></div>
       </div>
       <div class="card">
-        <h2>Hızlı erişim</h2>
+        <h2 data-i18n="overview.quickAccess">Quick access</h2>
         <div class="row wrap">
-          <button class="btn" data-goto="history">Geçmiş araması</button>
-          <button class="btn" data-goto="tabs">Açık sekmeler</button>
-          <button class="btn" data-goto="extensions">Eksik eklentiler</button>
-          <button class="btn" data-goto="versions">Sürümler</button>
-          <button class="btn" data-goto="devices">Cihazlar &amp; PQ</button>
+          <button class="btn" data-goto="history" data-i18n="overview.quickHistory">History search</button>
+          <button class="btn" data-goto="tabs" data-i18n="overview.quickTabs">Open tabs</button>
+          <button class="btn" data-goto="extensions" data-i18n="overview.quickExtensions">Missing extensions</button>
+          <button class="btn" data-goto="versions" data-i18n="overview.quickVersions">Versions</button>
+          <button class="btn" data-goto="devices" data-i18n="nav.devices">Devices &amp; PQ</button>
         </div>
       </div>
     </section>
 
     <!-- SYNC / PREFS -->
     <section class="section hidden" id="section-sync">
-      <h1>Kapsam &amp; Tercihler</h1>
-      <p class="lead">Hangi verilerin senkronize edileceğini seç. Kapatılan koleksiyonlar yerel olarak değişmez.</p>
+      <h1 data-i18n="nav.sync">Scope &amp; Preferences</h1>
+      <p class="lead" data-i18n="sync.lead">Choose which data is synced. Disabled collections are not changed locally.</p>
       <div class="card">
         <div id="prefsList" class="prefs"></div>
         <div class="field" style="max-width:420px;margin-top:10px">
-          <label for="prefLiveMode">Canlı sekme modu</label>
+          <label for="prefLiveMode" data-i18n="field.liveMode">Live tab mode</label>
           <select id="prefLiveMode">
-            <option value="all">Tüm sekmeler</option>
-            <option value="pinned_grouped">Sadece sabitlenmiş + gruplu sekmeler</option>
+            <option value="all" data-i18n="liveMode.all">All tabs</option>
+            <option value="pinned_grouped" data-i18n="liveMode.pinnedGrouped">Pinned + grouped tabs only</option>
           </select>
         </div>
       </div>
       <div class="card">
-        <h2>Şimdi yayınla</h2>
-        <p class="hint">Bir koleksiyonun güncel halini hemen sunucuya gönder.</p>
+        <h2 data-i18n="sync.publishNow">Publish now</h2>
+        <p class="hint" data-i18n="sync.publishHint">Send the current state of a collection to the server right away.</p>
         <div class="row wrap" id="publishButtons"></div>
       </div>
     </section>
 
     <!-- HISTORY -->
     <section class="section hidden" id="section-history">
-      <h1>Geçmiş</h1>
-      <p class="lead">Tüm cihazların gezinti geçmişi şifreli kayıtlardan çıkarılır ve burada aranır. Yeni ziyaretler otomatik yüklenir; mevcut geçmişi elle de yükleyebilirsin.</p>
+      <h1 data-i18n="nav.history">History</h1>
+      <p class="lead" data-i18n="history.lead">Browsing history from all devices is decrypted from encrypted records and searched here. New visits are uploaded automatically; you can also upload existing history manually.</p>
       <div class="card">
         <div class="row wrap">
-          <input type="text" id="historyQuery" placeholder="Başlık veya URL ara…" style="flex:1;min-width:220px">
-          <select id="historyDevice" style="max-width:220px"><option value="">Tüm cihazlar</option></select>
-          <button class="btn primary" id="historySearchBtn">Ara</button>
+          <input type="text" id="historyQuery" data-i18n-placeholder="placeholder.historySearch" placeholder="Search title or URL…" style="flex:1;min-width:220px">
+          <select id="historyDevice" style="max-width:220px"><option value="" data-i18n="history.allDevices">All devices</option></select>
+          <button class="btn primary" id="historySearchBtn" data-i18n="action.search">Search</button>
         </div>
         <div class="row wrap" style="margin-top:8px">
-          <button class="btn" id="historyBackfill7">Son 7 günü yükle</button>
-          <button class="btn" id="historyBackfill90">Son 90 günü yükle</button>
+          <button class="btn" id="historyBackfill7" data-i18n="history.backfill7">Upload last 7 days</button>
+          <button class="btn" id="historyBackfill90" data-i18n="history.backfill90">Upload last 90 days</button>
           <span id="historySummary" class="hint"></span>
         </div>
       </div>
@@ -175,36 +182,36 @@
 
     <!-- TABS & LIVE -->
     <section class="section hidden" id="section-tabs">
-      <h1>Açık Sekmeler &amp; Canlı Sekme Aynası</h1>
-      <p class="lead">Diğer cihazların açık sekmeleri (periyodik anlık görüntü) ve canlı sekme aynası (gerçek zamanlı pencere aynalama).</p>
+      <h1 data-i18n="nav.tabs">Open Tabs &amp; Live</h1>
+      <p class="lead" data-i18n="tabs.lead">Other devices' open tabs (periodic snapshot) and the live tab mirror (real-time window mirroring).</p>
       <div class="card">
         <div class="row wrap">
-          <button class="btn" id="publishOpenTabsBtn">Açık sekmeleri şimdi yayınla</button>
-          <button class="btn" id="publishLiveTabsBtn">Canlı sekmeleri şimdi yayınla</button>
-          <button class="btn danger" id="closeMirrorsBtn">Ayna pencerelerini kapat</button>
+          <button class="btn" id="publishOpenTabsBtn" data-i18n="tabs.publishOpen">Publish open tabs now</button>
+          <button class="btn" id="publishLiveTabsBtn" data-i18n="tabs.publishLive">Publish live tabs now</button>
+          <button class="btn danger" id="closeMirrorsBtn" data-i18n="tabs.closeMirrors">Close mirror windows</button>
         </div>
-        <p class="hint">Canlı ayna, bu cihazın odaklı penceresini diğer cihazlarda ayrı bir pencerede yansıtır. Ayna pencereleri yayınlanmaz (döngü oluşmaz).</p>
+        <p class="hint" data-i18n="tabs.hint">The live mirror mirrors this device's focused window in a separate window on other devices. Mirror windows are not published (no loops).</p>
       </div>
-      <div class="card"><h2>Diğer cihazların açık sekmeleri</h2><div id="openTabsContainer"></div></div>
-      <div class="card"><h2>Canlı sekmeler</h2><div id="liveTabsContainer"></div></div>
+      <div class="card"><h2 data-i18n="tabs.otherOpen">Other devices' open tabs</h2><div id="openTabsContainer"></div></div>
+      <div class="card"><h2 data-i18n="tabs.liveTabs">Live tabs</h2><div id="liveTabsContainer"></div></div>
     </section>
 
     <!-- SESSIONS -->
     <section class="section hidden" id="section-sessions">
-      <h1>Oturumlar &amp; Snapshot</h1>
-      <p class="lead">Açık pencerelerin/tab gruplarının anlık görüntüsü. Diğer cihazın son oturumunu geri yükle veya kayıtlı oturum sürümlerini yönet.</p>
+      <h1 data-i18n="sessions.title">Sessions &amp; Snapshots</h1>
+      <p class="lead" data-i18n="sessions.lead">Snapshot of open windows/tab groups. Restore another device's latest session or manage saved session versions.</p>
       <div class="card">
-        <h2>Bu cihazın oturumunu kaydet</h2>
+        <h2 data-i18n="sessions.saveTitle">Save this device's session</h2>
         <div class="row wrap">
-          <input type="text" id="sessionLabel" placeholder="Oturum adı (ör. Akşam çalışması)" style="flex:1;min-width:220px">
-          <button class="btn primary" id="saveSessionVersionBtn">Oturumu Kaydet</button>
+          <input type="text" id="sessionLabel" data-i18n-placeholder="placeholder.sessionLabel" placeholder="Session name (e.g. Evening work)" style="flex:1;min-width:220px">
+          <button class="btn primary" id="saveSessionVersionBtn" data-i18n="sessions.saveBtn">Save session</button>
         </div>
       </div>
-      <div class="card"><h2>Diğer cihazların güncel oturumları</h2><div id="sessionsCurrentContainer"></div></div>
+      <div class="card"><h2 data-i18n="sessions.currentTitle">Other devices' current sessions</h2><div id="sessionsCurrentContainer"></div></div>
       <div class="card">
         <div class="row between">
-          <h2>Kayıtlı oturum sürümleri</h2>
-          <button class="link" id="refreshSessionVersions">Yenile</button>
+          <h2 data-i18n="sessions.versionsTitle">Saved session versions</h2>
+          <button class="link" id="refreshSessionVersions" data-i18n="action.refresh">Refresh</button>
         </div>
         <div id="sessionVersionsContainer"></div>
       </div>
@@ -212,133 +219,133 @@
 
     <!-- EXTENSIONS -->
     <section class="section hidden" id="section-extensions">
-      <h1>Eklentiler</h1>
-      <p class="lead">Eklenti listesi ve açık/kapalı durumu cihazlar arasında senkronize edilir. Bu cihazda eksik olan eklentiler tek tıkla mağaza sayfasından kurulabilir.</p>
-      <div class="card"><h2>Bu cihazda eksik (diğer cihazlarda kurulu)</h2><div id="missingExtensionsContainer"></div></div>
+      <h1 data-i18n="nav.extensions">Extensions</h1>
+      <p class="lead" data-i18n="ext.lead">The extension list and enabled/disabled state sync across devices. Extensions missing on this device can be installed from the store page with one click.</p>
+      <div class="card"><h2 data-i18n="ext.missingTitle">Missing on this device (installed on other devices)</h2><div id="missingExtensionsContainer"></div></div>
       <div class="card">
-        <div class="row between"><h2>Bu cihazdaki eklentiler</h2><button class="link" id="refreshLocalExtBtn">Yenile</button></div>
+        <div class="row between"><h2 data-i18n="ext.localTitle">Extensions on this device</h2><button class="link" id="refreshLocalExtBtn" data-i18n="action.refresh">Refresh</button></div>
         <div id="localExtensionsContainer"></div>
       </div>
-      <div class="card"><h2>Diğer cihazlardaki eklentiler</h2><div id="remoteExtensionsContainer"></div></div>
+      <div class="card"><h2 data-i18n="ext.remoteTitle">Extensions on other devices</h2><div id="remoteExtensionsContainer"></div></div>
     </section>
 
     <!-- EXTENSION SETTINGS -->
     <section class="section hidden" id="section-extsettings">
-      <h1>Eklenti Ayarları</h1>
-      <p class="lead">Tarayıcı, diğer eklentilerin iç depolamasını doğrudan okumaya izin vermez. Heliumyncer kendi ayarlarını otomatik taşır; diğer eklentiler için JSON/metin ayar paketlerini şifreli olarak yükleyip diğer cihazlara taşıyabilirsin. Paketler uçtan uca şifrelenir ve sürümlerde saklanabilir.</p>
+      <h1 data-i18n="nav.extsettings">Extension Settings</h1>
+      <p class="lead" data-i18n="extsettings.lead">The browser does not let extensions read other extensions' internal storage directly. Heliumyncer carries its own settings automatically; for other extensions you can upload JSON/text settings bundles encrypted and carry them to other devices. Bundles are end-to-end encrypted and can be stored in versions.</p>
       <div class="card">
-        <h2>Eklenti ayar paketi yükle</h2>
+        <h2 data-i18n="extsettings.uploadTitle">Upload extension settings bundle</h2>
         <div class="grid2">
-          <div class="field"><label for="extSettingsExt">Eklenti</label><select id="extSettingsExt"></select></div>
-          <div class="field"><label for="extSettingsLabel">Etiket</label><input type="text" id="extSettingsLabel" placeholder="ör. uBO ayarları"></div>
+          <div class="field"><label for="extSettingsExt" data-i18n="field.extension">Extension</label><select id="extSettingsExt"></select></div>
+          <div class="field"><label for="extSettingsLabel" data-i18n="field.label">Label</label><input type="text" id="extSettingsLabel" data-i18n-placeholder="placeholder.extSettingsLabel" placeholder="e.g. uBO settings"></div>
         </div>
-        <div class="field"><label for="extSettingsName">Eklenti adı (görünen)</label><input type="text" id="extSettingsName" placeholder="Eklenti adı"></div>
-        <div class="field"><label for="extSettingsFile">Dosya seç (.json, .txt, .js, .css…)</label><input type="file" id="extSettingsFile"></div>
-        <div class="field"><label for="extSettingsText">veya içeriği yapıştır</label><textarea id="extSettingsText" rows="5" placeholder='{"settings": ...}'></textarea></div>
-        <div class="row wrap"><button class="btn primary" id="extSettingsUploadBtn">Şifreli Ayar Paketi Yükle</button><span id="extSettingsMsg" class="hint"></span></div>
+        <div class="field"><label for="extSettingsName" data-i18n="field.extName">Extension name (display)</label><input type="text" id="extSettingsName" data-i18n-placeholder="placeholder.extName" placeholder="Extension name"></div>
+        <div class="field"><label for="extSettingsFile" data-i18n="field.chooseFile">Choose file (.json, .txt, .js, .css…)</label><input type="file" id="extSettingsFile"></div>
+        <div class="field"><label for="extSettingsText" data-i18n="field.orPaste">or paste the content</label><textarea id="extSettingsText" rows="5" placeholder='{"settings": ...}'></textarea></div>
+        <div class="row wrap"><button class="btn primary" id="extSettingsUploadBtn" data-i18n="extsettings.uploadBtn">Upload encrypted settings bundle</button><span id="extSettingsMsg" class="hint"></span></div>
       </div>
-      <div class="card"><h2>Senkronize ayar paketleri</h2><div id="extSettingsList"></div></div>
+      <div class="card"><h2 data-i18n="extsettings.syncedTitle">Synced settings bundles</h2><div id="extSettingsList"></div></div>
     </section>
 
     <!-- READING LIST -->
     <section class="section hidden" id="section-reading">
-      <h1>Okuma Listesi</h1>
-      <p class="lead">Chromium'un Okuma Listesi (chrome.readingList) girişleri iki yönlü senkronize edilir.</p>
+      <h1 data-i18n="nav.reading">Reading List</h1>
+      <p class="lead" data-i18n="reading.lead">Chromium's Reading List (chrome.readingList) entries are synced bidirectionally.</p>
       <div class="card">
         <div id="readingStatus" class="hint"></div>
         <div class="row wrap" style="margin-top:8px">
-          <button class="btn" id="readingSyncNowBtn">Okuma listesini şimdi yayınla</button>
-          <button class="btn" id="readingRefreshBtn">Yenile</button>
+          <button class="btn" id="readingSyncNowBtn" data-i18n="reading.publishBtn">Publish reading list now</button>
+          <button class="btn" id="readingRefreshBtn" data-i18n="action.refresh">Refresh</button>
         </div>
       </div>
       <div class="grid2cards">
-        <div class="card"><h2>Bu cihaz</h2><div id="readingLocal"></div></div>
-        <div class="card"><h2>Diğer cihazlar (son senkron)</h2><div id="readingRemote"></div></div>
+        <div class="card"><h2 data-i18n="reading.thisDevice">This device</h2><div id="readingLocal"></div></div>
+        <div class="card"><h2 data-i18n="reading.remoteTitle">Other devices (last sync)</h2><div id="readingRemote"></div></div>
       </div>
     </section>
 
     <!-- SETTINGS -->
     <section class="section hidden" id="section-settings">
-      <h1>Ayarlar</h1>
-      <p class="lead">Eklentinin erişebildiği tarayıcı gizlilik ayarları (chrome.privacy) ve Heliumyncer tercihleri senkronize edilir. Tarayıcının tüm iç Preferences dosyası eklenti API'siyle erişilebilir değildir; tema/ana sayfa gibi ayarlar kapsam dışıdır.</p>
+      <h1 data-i18n="nav.settings">Settings</h1>
+      <p class="lead" data-i18n="settings.lead">Browser privacy settings accessible to extensions (chrome.privacy) and Heliumyncer preferences are synced. The browser's full internal Preferences file is not reachable through extension APIs; settings like theme/homepage are out of scope.</p>
       <div class="card">
         <div class="row wrap">
-          <button class="btn primary" id="settingsPushBtn">Gizlilik ayarlarını şimdi yayınla</button>
-          <button class="btn" id="settingsRefreshBtn">Yenile</button>
+          <button class="btn primary" id="settingsPushBtn" data-i18n="settings.pushBtn">Publish privacy settings now</button>
+          <button class="btn" id="settingsRefreshBtn" data-i18n="action.refresh">Refresh</button>
         </div>
         <div id="settingsRemoteInfo" class="hint"></div>
       </div>
-      <div class="card"><h2>Bu cihazdaki desteklenen gizlilik ayarları</h2><div id="settingsLocalTable" class="table-wrap"></div></div>
+      <div class="card"><h2 data-i18n="settings.localTitle">Supported privacy settings on this device</h2><div id="settingsLocalTable" class="table-wrap"></div></div>
     </section>
 
     <!-- VERSIONS -->
     <section class="section hidden" id="section-versions">
-      <h1>Sürümler &amp; Geri Yükleme</h1>
-      <p class="lead">Bookmarks, ayarlar, okuma listesi, oturumlar, eklenti listesi/ayarları gibi koleksiyonların şifreli anlık görüntüleri. Bir sürümü geri yükleyince yerel veri değişir ve sunucuya yeni değişiklik olarak yazılır.</p>
+      <h1 data-i18n="versions.title">Versions &amp; Restore</h1>
+      <p class="lead" data-i18n="versions.lead">Encrypted snapshots of collections such as bookmarks, settings, reading list, sessions, and extension list/settings. Restoring a version changes local data and records it as a new change on the server.</p>
       <div class="card">
         <div class="grid3">
-          <div class="field"><label for="versionCollection">Koleksiyon</label><select id="versionCollection">
-            <option value="bookmarks">Bookmarks</option>
-            <option value="settings">Ayarlar</option>
-            <option value="reading_list">Okuma listesi</option>
-            <option value="sessions">Oturumlar</option>
-            <option value="extension_settings">Eklenti ayarları</option>
-            <option value="extensions">Eklentiler</option>
-            <option value="tab_groups">Tab grupları</option>
-            <option value="open_tabs">Açık sekmeler</option>
-            <option value="history">Geçmiş</option>
+          <div class="field"><label for="versionCollection" data-i18n="field.collection">Collection</label><select id="versionCollection">
+            <option value="bookmarks" data-i18n="col.bookmarks">Bookmarks</option>
+            <option value="settings" data-i18n="col.settings">Settings</option>
+            <option value="reading_list" data-i18n="col.reading_list">Reading list</option>
+            <option value="sessions" data-i18n="col.sessions">Sessions</option>
+            <option value="extension_settings" data-i18n="col.extension_settings">Extension settings</option>
+            <option value="extensions" data-i18n="col.extensions">Extensions</option>
+            <option value="tab_groups" data-i18n="col.tab_groups">Tab groups</option>
+            <option value="open_tabs" data-i18n="col.open_tabs">Open tabs</option>
+            <option value="history" data-i18n="col.history">History</option>
           </select></div>
-          <div class="field"><label for="versionLabel">Etiket</label><input type="text" id="versionLabel" placeholder="ör. Temizlik öncesi"></div>
-          <div class="field"><label>&nbsp;</label><button class="btn primary" id="versionSaveBtn">Sürüm Kaydet</button></div>
+          <div class="field"><label for="versionLabel" data-i18n="field.label">Label</label><input type="text" id="versionLabel" data-i18n-placeholder="placeholder.versionLabel" placeholder="e.g. Before cleanup"></div>
+          <div class="field"><label>&nbsp;</label><button class="btn primary" id="versionSaveBtn" data-i18n="versions.saveBtn">Save version</button></div>
         </div>
-        <div class="row between" style="margin-top:6px"><span id="versionMsg" class="hint"></span><button class="link" id="versionsRefreshBtn">Yenile</button></div>
+        <div class="row between" style="margin-top:6px"><span id="versionMsg" class="hint"></span><button class="link" id="versionsRefreshBtn" data-i18n="action.refresh">Refresh</button></div>
       </div>
       <div class="card"><div id="versionsList"></div></div>
     </section>
 
     <!-- DEVICES & PQ -->
     <section class="section hidden" id="section-devices">
-      <h1>Cihazlar &amp; Post-Quantum Eşleştirme</h1>
-      <p class="lead">Hesabına bağlı cihazlar. Her cihazın X25519 + ML-KEM-768 (hybrid, post-quantum ready) kimlik anahtarları vardır. "PQ Eşleştir" ile bu cihazın hesap anahtarını (ADK) hedef cihazın hybrid açık anahtarlarına sarar; hedef cihaz zarfları açıp ADK eşleşmesini doğrular.</p>
+      <h1 data-i18n="devices.title">Devices &amp; Post-Quantum Pairing</h1>
+      <p class="lead" data-i18n="devices.lead">Devices linked to your account. Each device has X25519 + ML-KEM-768 (hybrid, post-quantum ready) identity keys. "PQ Pair" wraps this device's Account Data Key (ADK) to the target device's hybrid public keys; the target device opens the envelopes and verifies the ADK match.</p>
       <div class="card"><div id="devicesContainer"></div></div>
       <div class="card">
-        <h2>Bu cihazın PQ parmak izi</h2>
+        <h2 data-i18n="devices.pqFingerprintTitle">This device's PQ fingerprint</h2>
         <div id="ownPqInfo" class="hint"></div>
       </div>
     </section>
 
     <!-- ABOUT -->
     <section class="section hidden" id="section-about">
-      <h1>Hakkında</h1>
+      <h1 data-i18n="nav.about">About</h1>
       <div class="card">
         <h2>Heliumyncer</h2>
         <dl class="kv">
-          <dt>Eklenti sürümü</dt><dd id="aboutExtVer">—</dd>
-          <dt>Eklenti ID</dt><dd><code id="aboutExtId">—</code></dd>
-          <dt>Sunucu sürümü</dt><dd id="aboutServerVer">—</dd>
-          <dt>Protokol</dt><dd id="aboutProtocol">—</dd>
-          <dt>Post-Quantum</dt><dd id="aboutPQ">—</dd>
-          <dt>Güncelleme adresi</dt><dd id="aboutUpdateUrl">—</dd>
+          <dt data-i18n="about.version">Extension version</dt><dd id="aboutExtVer">—</dd>
+          <dt data-i18n="about.extensionId">Extension ID</dt><dd><code id="aboutExtId">—</code></dd>
+          <dt data-i18n="about.serverVersion">Server version</dt><dd id="aboutServerVer">—</dd>
+          <dt data-i18n="about.protocol">Protocol</dt><dd id="aboutProtocol">—</dd>
+          <dt data-i18n="about.pq">Post-Quantum</dt><dd id="aboutPQ">—</dd>
+          <dt data-i18n="about.updateUrl">Update URL</dt><dd id="aboutUpdateUrl">—</dd>
         </dl>
       </div>
       <div class="card">
-        <h2>Güvenlik modeli</h2>
+        <h2 data-i18n="about.securityTitle">Security model</h2>
         <ul class="list">
-          <li>Şifre → PBKDF2-SHA256 (600.000 tur, hesap başına rastgele salt) → HKDF ile kimlik doğrulama ve şifre-sarma anahtarları.</li>
-          <li>Her hesapta rastgele 32 baytlık <b>Account Data Key (ADK)</b>; tüm koleksiyon verileri ADK'dan türetilen AES-256-GCM anahtarlarıyla cihazda şifrelenir.</li>
-          <li>Sunucu ADK'yi, şifreyi veya düz veriyi görmez; yalnızca şifreli kayıtları, ciphertext anlık görüntüleri ve opak zarfları saklar.</li>
-          <li>Cihaz eşleştirme zarfları <b>hybrid X25519 + ML-KEM-768</b> ortak sırrı + AES-256-GCM kullanır (post-quantum ready).</li>
-          <li>Simetrik AES-256-GCM, "store-now-decrypt-later" saldırılarına karşı post-quantum güvenli kabul edilir.</li>
+          <li data-i18n-html="about.security1">Password → PBKDF2-SHA256 (600,000 iterations, random salt per account) → auth and password-wrap keys via HKDF.</li>
+          <li data-i18n-html="about.security2">Every account has a random 32-byte <b>Account Data Key (ADK)</b>; all collection data is encrypted on-device with AES-256-GCM keys derived from the ADK.</li>
+          <li data-i18n-html="about.security3">The server never sees the ADK, the password, or plaintext data; it only stores encrypted records, ciphertext snapshots and opaque envelopes.</li>
+          <li data-i18n-html="about.security4">Device pairing envelopes use a <b>hybrid X25519 + ML-KEM-768</b> shared secret + AES-256-GCM (post-quantum ready).</li>
+          <li data-i18n-html="about.security5">Symmetric AES-256-GCM is considered post-quantum secure against "store-now-decrypt-later" attacks.</li>
         </ul>
       </div>
       <div class="card">
-        <h2>Kapsam notları</h2>
+        <h2 data-i18n="about.scopeTitle">Scope notes</h2>
         <ul class="list">
-          <li>Parola/autofill ve çerezler Chromium eklenti API'lerinde yoktur; kapsam dışıdır.</li>
-          <li>Geçmiş: diğer cihazların ziyaretleri arşivde gerçek zaman damgasıyla görünür; tarayıcının kendi geçmişine yalnızca son 7 gün eklenebilir (API "şimdi ziyaret edilmiş" gibi kaydeder).</li>
-          <li>Eklenti ayarları: kendi ayarlarımız otomatik; diğer eklentiler için şifreli ayar paketi yükleme/indirme (tarayıcı diğer eklentilerin deposunu okumaya izin vermez).</li>
-          <li>Ayarlar: chrome.privacy ile erişilebilen desteklenen ayarlar + Heliumyncer tercihleri.</li>
-          <li>Eklenti kurulumu: eksik eklentiler için Chrome Web Store sayfası tek tıkla açılır.</li>
+          <li data-i18n-html="about.scope1">Passwords/autofill and cookies are not available in Chromium extension APIs; out of scope.</li>
+          <li data-i18n-html="about.scope2">History: other devices' visits appear in the archive with their real timestamp; only the last 7 days can be added to the browser's own history (the API records them as "visited now").</li>
+          <li data-i18n-html="about.scope3">Extension settings: our own settings are automatic; for other extensions, encrypted settings bundle upload/download (the browser does not allow reading other extensions' storage).</li>
+          <li data-i18n-html="about.scope4">Settings: supported settings accessible via chrome.privacy + Heliumyncer preferences.</li>
+          <li data-i18n-html="about.scope5">Extension install: one-click opens the Chrome Web Store page for missing extensions.</li>
         </ul>
       </div>
     </section>

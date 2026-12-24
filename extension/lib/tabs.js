@@ -1,5 +1,6 @@
 // Open tabs, live tab mirroring, tab groups, sessions and send-tab helpers.
 import { isHttpUrl, uuid } from './util.js';
+import { LError } from './i18n.js';
 
 let suppressUntil = 0;
 export function suppressTabEvents(ms = 1500) {
@@ -305,7 +306,7 @@ export async function captureCurrentSession(deviceId, deviceName) {
 }
 
 export async function restoreSessionPayload(payload) {
-  if (!payload || !Array.isArray(payload.windows)) throw new Error('Oturum verisi geçersiz');
+  if (!payload || !Array.isArray(payload.windows)) throw LError('err.invalidSessionData');
   let restored = 0;
   for (const win of payload.windows.slice(0, 20)) {
     const tabs = (win.tabs || []).filter((t) => isHttpUrl(t.url));

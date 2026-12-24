@@ -1,4 +1,6 @@
 // Small shared utilities for the Heliumyncer extension.
+import { t, getLocale } from './i18n.js';
+
 export const VERSION = '0.1.0';
 
 export const COLLECTIONS = [
@@ -70,19 +72,19 @@ export function formatBytes(n) {
 export function formatTime(ms) {
   if (!ms) return '—';
   try {
-    return new Date(ms).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+    return new Date(ms).toLocaleString(getLocale(), { dateStyle: 'short', timeStyle: 'short' });
   } catch {
     return new Date(ms).toISOString();
   }
 }
 
 export function relativeTime(ms) {
-  if (!ms) return 'hiç';
+  if (!ms) return t('time.never');
   const d = Date.now() - ms;
-  if (d < 45 * 1000) return 'az önce';
-  if (d < 60 * 60 * 1000) return Math.max(1, Math.round(d / 60000)) + ' dk önce';
-  if (d < 24 * 60 * 60 * 1000) return Math.round(d / 3600000) + ' sa önce';
-  return Math.round(d / 86400000) + ' gün önce';
+  if (d < 45 * 1000) return t('time.justNow');
+  if (d < 60 * 60 * 1000) return t('time.minutesAgo', { n: Math.max(1, Math.round(d / 60000)) });
+  if (d < 24 * 60 * 60 * 1000) return t('time.hoursAgo', { n: Math.round(d / 3600000) });
+  return t('time.daysAgo', { n: Math.round(d / 86400000) });
 }
 
 export function escapeHtml(s) {

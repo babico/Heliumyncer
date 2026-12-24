@@ -9,6 +9,28 @@ import { isBookmarkEventSuppressed } from './lib/bookmarks.js';
 import { isTabEventSuppressed } from './lib/tabs.js';
 import { isReadingEventSuppressed } from './lib/collections.js';
 import { ALARM_SYNC, clampString } from './lib/util.js';
+import { t, initI18n, LANG_KEY, isSupportedLang, setCachedLang } from './lib/i18n.js';
+
+// Load the saved UI language early so notifications, menus and errors use it.
+initI18n().catch(() => {});
+
+function createContextMenus() {
+  try {
+    chrome.contextMenus.removeAll(() => {
+      chrome.contextMenus.create({ id: 'hs-send-tab', title: t('menu.sendTab'), contexts: ['page'] });
+    });
+  } catch { /* ignore */ }
+}
+
+try {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !changes[LANG_KEY]) return;
+    const v = changes[LANG_KEY].newValue;
+    if (!isSupportedLang(v)) return;
+    setCachedLang(v);
+    createContextMenus();
+  });
+} catch { /* ignore */ }
 
 async function connectedConfig() {
   const cfg = await store.getConfig();
@@ -150,6 +172,7 @@ try {
   chrome.alarms.onAlarm.addListener(async (alarm) => {
     if (!alarm || alarm.name !== ALARM_SYNC) return;
     try {
+      await initI18n().catch(() => {});
       const cfg = await connectedConfig();
       if (!cfg) return;
       await engine.ensureAlarm();
@@ -163,11 +186,8 @@ try {
 try {
   chrome.runtime.onInstalled.addListener(async () => {
     await engine.ensureAlarm();
-    try {
-      chrome.contextMenus.removeAll(() => {
-        chrome.contextMenus.create({ id: 'hs-send-tab', title: 'Heliumyncer: bu sekmeyi diğer cihaza gönder', contexts: ['page'] });
-      });
-    } catch { /* ignore */ }
+    await initI18n().catch(() => {});
+    createContextMenus();
     const cfg = await connectedConfig();
     if (cfg && !cfg.paused) { engine.startWatch(); engine.syncNow().catch(() => {}); }
   });
@@ -182,15 +202,16 @@ try {
   chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     if (!info || info.menuItemId !== 'hs-send-tab') return;
     try {
+      await initI18n().catch(() => {});
       const res = await engine.listDevices();
       const cfg = await store.getConfig();
       const target = (res.devices || []).find((d) => d.id !== cfg.deviceId);
       if (!target) {
-        chrome.notifications.create('hs-no-target', { type: 'basic', iconUrl: 'icons/icon128.png', title: 'Heliumyncer', message: 'Gönderilecek başka cihaz yok.' });
+        chrome.notifications.create('hs-no-target', { type: 'basic', iconUrl: 'icons/icon128.png', title: 'Heliumyncer', message: t('notify.noTarget') });
         return;
       }
       await engine.sendTabToDevice(target.id, tab || { url: info.pageUrl, title: info.selectionText || '' });
-      chrome.notifications.create('hs-sent-' + Date.now(), { type: 'basic', iconUrl: 'icons/icon128.png', title: 'Heliumyncer', message: 'Sekme gönderildi: ' + target.name, silent: true });
+      chrome.notifications.create('hs-sent-' + Date.now(), { type: 'basic', iconUrl: 'icons/icon128.png', title: 'Heliumyncer', message: t('notify.tabSent', { device: target.name }), silent: true });
     } catch (e) { /* ignore */ }
   });
 } catch { /* ignore */ }
@@ -210,7 +231,7 @@ const handlers = {
   'sync:prefs': async (m) => await engine.setPrefs(m.prefs || {}),
   'sync:settingsNow': async () => { await engine.syncSettingsIfChanged(); return await engine.syncNow(); },
   'sync:markDirty': async (m) => {
-    if (!m.collection) throw new Error('collection gerekli');
+    if (!m.collection) throw new Error(t('err.collectionRequired'));
     await engine.markDirty(m.collection, 50);
     return await engine.syncNow({ force: true });
   },
@@ -244,25 +265,38 @@ const handlers = {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message.type !== 'string') return false;
-  const fn = handlers[message.type];
-  if (!fn) { sendResponse({ ok: false, error: { code: 'unknown_message', message: 'Bilinmeyen mesaj: ' + message.type } }); return false; }
-  Promise.resolve()
-    .then(() => fn(message))
-    .then((data) => sendResponse({ ok: true, data }))
-    .catch((e) => sendResponse({
-      ok: false,
-      error: {
-        code: (e && e.code) || 'error',
-        message: (e && e.message) || String(e),
-        status: (e && e.status) || 0,
-      },
-    }));
+  initI18n()
+    .catch(() => {})
+    .then(async () => {
+      const fn = handlers[message.type];
+      if (!fn) {
+        sendResponse({ ok: false, error: { code: 'unknown_message', message: t('err.unknownMessage', { type: message.type }) } });
+        return;
+      }
+      try {
+        const data = await fn(message);
+        sendResponse({ ok: true, data });
+      } catch (e) {
+        sendResponse({
+          ok: false,
+          error: {
+            code: (e && e.code) || 'error',
+            message: (e && e.message) || String(e),
+            status: (e && e.status) || 0,
+            i18nKey: (e && e.i18nKey) || '',
+            i18nParams: (e && e.i18nParams) || null,
+          },
+        });
+      }
+    });
   return true;
 });
 
 // Top-level wake-up: make sure alarm + watch loop are alive when connected.
 (async () => {
   try {
+    await initI18n();
+    createContextMenus();
     await engine.ensureAlarm();
     const cfg = await store.getConfig();
     if (cfg.connected && !cfg.paused) engine.startWatch();

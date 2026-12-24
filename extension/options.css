@@ -20,6 +20,9 @@ body { background: var(--bg); color: var(--text); font-family: system-ui, -apple
 .nav-item.active { background: color-mix(in srgb, var(--accent) 16%, var(--panel2)); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); color: var(--text); }
 .nav-sep { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; padding: 12px 10px 4px; font-weight: 700; }
 .sidebar-foot { margin-top: auto; padding: 12px 6px 0; }
+.lang-row { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
+.lang-row label { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+.lang-row select { padding: 5px 8px; font-size: 12px; }
 .pill { display: inline-block; font-size: 11px; padding: 3px 9px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--border); color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pill.ok { color: var(--accent2); border-color: color-mix(in srgb, var(--accent2) 40%, var(--border)); }
 .main { flex: 1; min-width: 0; padding: 28px 34px 60px; max-width: 1180px; }

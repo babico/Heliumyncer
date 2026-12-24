@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,69 +13,69 @@
       <div class="logo">H</div>
       <div>
         <div class="title">Heliumyncer</div>
-        <div class="sub" id="headerSub">yükleniyor…</div>
+        <div class="sub" id="headerSub" data-i18n="popup.loading">loading…</div>
       </div>
     </div>
-    <span class="dot" id="statusDot" title="durum"></span>
+    <span class="dot" id="statusDot" data-i18n-title="popup.statusTitle" title="status"></span>
   </header>
 
   <div id="msg" class="msg hidden"></div>
 
   <section id="disconnected" class="hidden">
-    <p class="muted">Henüz bir Heliumyncer sunucusuna bağlı değilsin.</p>
-    <button class="btn primary block" id="openOptionsBtn">Bağlan / Ayarları Aç</button>
+    <p class="muted" data-i18n="popup.notConnected">You are not connected to a Heliumyncer server yet.</p>
+    <button class="btn primary block" id="openOptionsBtn" data-i18n="popup.connectOpenSettings">Connect / Open settings</button>
   </section>
 
   <div id="connected" class="hidden">
     <section class="card status-card">
       <div class="row between">
         <div>
-          <div class="label">Durum</div>
+          <div class="label" data-i18n="overview.stats.status">Status</div>
           <div class="value" id="syncState">—</div>
         </div>
         <div class="right">
-          <div class="label">Son senkron</div>
+          <div class="label" data-i18n="overview.stats.lastSync">Last sync</div>
           <div class="value small" id="lastSync">—</div>
         </div>
       </div>
       <div class="error hidden" id="lastError"></div>
       <div class="actions">
-        <button class="btn primary" id="syncNowBtn">Şimdi Senkronize Et</button>
-        <button class="btn ghost" id="pauseBtn">Duraklat</button>
-        <button class="btn ghost" id="optionsBtn">Ayarlar</button>
+        <button class="btn primary" id="syncNowBtn" data-i18n="action.syncNow">Sync now</button>
+        <button class="btn ghost" id="pauseBtn" data-i18n="action.pause">Pause</button>
+        <button class="btn ghost" id="optionsBtn" data-i18n="popup.settingsBtn">Settings</button>
       </div>
     </section>
 
     <section class="card">
       <div class="row between">
-        <div class="section-title">Canlı sekme aynası</div>
+        <div class="section-title" data-i18n="popup.liveMirror">Live tab mirror</div>
         <label class="switch"><input type="checkbox" id="liveToggle"><span></span></label>
       </div>
-      <div class="hint">Açıkken bu pencerenin sekmeleri diğer cihazlarda gerçek zamanlı aynalanır.</div>
+      <div class="hint" data-i18n="popup.liveMirrorHint">When on, this window's tabs are mirrored in real time on other devices.</div>
       <select id="liveMode" class="select">
-        <option value="all">Tüm sekmeler</option>
-        <option value="pinned_grouped">Sadece sabitlenmiş + gruplu sekmeler</option>
+        <option value="all" data-i18n="liveMode.all">All tabs</option>
+        <option value="pinned_grouped" data-i18n="liveMode.pinnedGrouped">Pinned + grouped tabs only</option>
       </select>
     </section>
 
     <section class="card">
-      <div class="section-title">Sekme gönder</div>
-      <div class="hint">Aktif sekmeyi diğer cihazda aç.</div>
+      <div class="section-title" data-i18n="popup.sendTab">Send tab</div>
+      <div class="hint" data-i18n="popup.sendTabHint">Open the active tab on another device.</div>
       <div id="deviceList" class="device-list"></div>
     </section>
 
     <section class="card">
       <div class="row between">
-        <div class="section-title">Diğer cihazların sekmeleri</div>
-        <button class="link" id="openTabsRefresh">Yenile</button>
+        <div class="section-title" data-i18n="popup.otherTabs">Other devices' tabs</div>
+        <button class="link" id="openTabsRefresh" data-i18n="action.refresh">Refresh</button>
       </div>
       <div id="remoteTabs" class="remote-tabs"></div>
     </section>
 
     <footer class="foot">
-      <button class="link" id="optionsBtn2">Tüm ayarlar</button>
+      <button class="link" id="optionsBtn2" data-i18n="popup.allSettings">All settings</button>
       <span class="sep">·</span>
-      <button class="link" id="historyBtn">Geçmiş araması</button>
+      <button class="link" id="historyBtn" data-i18n="popup.historySearch">History search</button>
     </footer>
   </div>
 </div>

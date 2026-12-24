@@ -24,6 +24,8 @@ export function defaultConfig() {
     lastSeq: 0,
     lastSyncAt: 0,
     lastError: '',
+    lastErrorKey: '',
+    lastErrorParams: null,
     prefs: { ...DEFAULT_PREFS },
     pqPaired: {},
     serverInfo: null,
