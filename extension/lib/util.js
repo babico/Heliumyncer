@@ -1,7 +1,7 @@
 // Small shared utilities for the Heliumyncer extension.
 import { t, getLocale } from './i18n.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export const COLLECTIONS = [
   'bookmarks', 'history', 'open_tabs', 'live_tabs', 'tab_groups',
@@ -121,4 +121,18 @@ export function b64ToBytes(s) {
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
+}
+
+// True when bytes start with the local-file zip signature PK\x03\x04.
+export function isZipBytes(u8) {
+  return !!u8 && u8.length >= 4 && u8[0] === 0x50 && u8[1] === 0x4b && u8[2] === 0x03 && u8[3] === 0x04;
+}
+
+export function isZipB64(s) {
+  try {
+    if (typeof s !== 'string' || s.length < 8) return false;
+    return isZipBytes(b64ToBytes(s.slice(0, 8)));
+  } catch {
+    return false;
+  }
 }

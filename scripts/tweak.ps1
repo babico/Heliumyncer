@@ -18,6 +18,10 @@
 #   HELIUM_SYNCER_DATA_DIR  Helium user data directory (auto-detected if unset)
 #   HELIUM_SYNCER_UNDO=1    restore Local State from the backup
 #   HELIUM_SYNCER_ALLOW_HTTP=1 allow plain http to a non-private host
+#   HELIUM_SYNCER_NO_HELPER=1 skip native helper installation
+#
+# -Undo restores Local State from the backup; the native helper (if installed)
+# stays registered and can be removed manually.
 
 param(
   [string]$Server = $env:HELIUM_SYNCER_SERVER,
@@ -71,6 +75,55 @@ function Wait-HeliumClosed {
     Write-Host 'Helium is running. Quit Helium completely (all windows).' -ForegroundColor Yellow
     while (Get-HeliumProcesses) { Read-Host 'Press Enter once Helium is closed' | Out-Null }
   }
+}
+
+function Install-NativeHelper {
+  if ($env:HELIUM_SYNCER_NO_HELPER -eq '1') {
+    Write-Host 'Native helper skipped (HELIUM_SYNCER_NO_HELPER=1)'
+    return
+  }
+  $helperDir = Join-Path $env:LOCALAPPDATA 'Heliumyncer'
+  $helperExe = Join-Path $helperDir 'helper.exe'
+  $arch = 'amd64'
+  if ($env:PROCESSOR_ARCHITECTURE -match 'ARM64') { $arch = 'arm64' }
+  $target = "windows-$arch"
+  $extId = [string]$info.extensionId
+  if ($extId -notmatch '^[a-p]{32}$') { throw "Invalid extension id from server: $extId" }
+  New-Item -ItemType Directory -Force -Path $helperDir | Out-Null
+  $tmp = Join-Path $helperDir 'helper.exe.download'
+  Invoke-WebRequest -Uri "$Server/ext/helper/$target" -OutFile $tmp -TimeoutSec 60 -UseBasicParsing
+  if (-not (Test-Path -LiteralPath $tmp) -or ((Get-Item -LiteralPath $tmp).Length -le 0)) {
+    throw "Helper download was empty or missing ($target)"
+  }
+  Move-Item -LiteralPath $tmp -Destination $helperExe -Force
+  $stateDir = Join-Path $helperDir 'state'
+  $utf8 = New-Object System.Text.UTF8Encoding($false)
+  $configPath = Join-Path $helperDir 'config.json'
+  $configJson = @{ dataDir = $DataDir; stateDir = $stateDir } | ConvertTo-Json -Compress
+  [IO.File]::WriteAllText($configPath, $configJson, $utf8)
+  $manifestPath = Join-Path $helperDir 'com.heliumyncer.helper.json'
+  $manifest = @{
+    name = 'com.heliumyncer.helper'
+    description = 'Heliumyncer local native helper'
+    path = $helperExe
+    type = 'stdio'
+    allowed_origins = @("chrome-extension://$extId/")
+  }
+  $manifestJson = $manifest | ConvertTo-Json -Depth 5
+  [IO.File]::WriteAllText($manifestPath, $manifestJson, $utf8)
+  foreach ($key in @(
+    'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.heliumyncer.helper',
+    'HKCU:\Software\Chromium\NativeMessagingHosts\com.heliumyncer.helper',
+    'HKCU:\Software\Helium\NativeMessagingHosts\com.heliumyncer.helper'
+  )) {
+    try {
+      New-Item -Path $key -Force | Out-Null
+      Set-Item -Path $key -Value $manifestPath
+    } catch {
+      # Ignore individual registry registration failures.
+    }
+  }
+  Write-Host "Native helper installed: $helperExe" -ForegroundColor Green
 }
 
 $DataDir = Find-HeliumData
@@ -137,6 +190,12 @@ if ($PSVersionTable.PSVersion.Major -ge 6) {
 }
 [IO.File]::WriteAllText($LocalState, $json, (New-Object System.Text.UTF8Encoding($false)))
 Write-Host "Enabled Helium flag: $Flag" -ForegroundColor Green
+
+try {
+  Install-NativeHelper
+} catch {
+  Write-Host "Native helper not installed (optional): $($_.Exception.Message)" -ForegroundColor Yellow
+}
 
 if (-not $NoLaunch) {
   $exe = Find-HeliumExe

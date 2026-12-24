@@ -17,8 +17,8 @@ Go server (GORM + SQLite) + Manifest V3 extension + Helium tweak scripts + Docke
 - **Open tabs & send tab** — see other devices' tabs, open them remotely, send the active tab with one click or the context menu.
 - **Live tab mirror & tab groups** — mirror the focused window in real time; groups, pins and order are preserved.
 - **Sessions & versions** — snapshot open windows/tab groups, restore any device's session; manual and automatic encrypted snapshots per collection.
-- **Extensions** — installed list + enabled state per device, one-click store page for missing extensions, encrypted settings bundles.
-- **Reading list & settings** — bidirectional reading list sync and synced `chrome.privacy` settings.
+- **Extensions** — installed list + enabled state per device, one-click CRX install (store page fallback) for missing extensions, encrypted settings backup/restore via the native helper.
+- **Reading list & settings** — bidirectional reading list sync, synced `chrome.privacy` settings, and profile settings (homepage, startup pages, download folder) via the native helper.
 - **E2EE, post-quantum ready** — AES-256-GCM data encryption; hybrid X25519 + ML-KEM-768 device key envelopes.
 - **Server** — Go, GORM + SQLite, Docker, bind-mounted `./data`; serves its own CRX3 extension and auto-updates (`update.xml`).
 - **Windows / macOS / Linux** — PowerShell and POSIX shell tweak scripts included.

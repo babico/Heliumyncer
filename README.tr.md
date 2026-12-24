@@ -17,8 +17,8 @@ Go sunucu (GORM + SQLite) + Manifest V3 eklentisi + Helium tweak scriptleri + Do
 - **Açık sekmeler & sekme gönderme** — diğer cihazların sekmelerini gör, uzaktan aç; aktif sekmeyi tek tıkla veya sağ tık menüsüyle gönder.
 - **Canlı sekme aynası & tab grupları** — odaklı pencereyi gerçek zamanlı aynala; gruplar, pinler ve sıra korunur.
 - **Oturumlar & sürümler** — açık pencerelerin/tab gruplarının anlık görüntüsü, herhangi bir cihazın oturumunu geri yükleme; koleksiyon başına manuel ve otomatik şifreli snapshot'lar.
-- **Eklentiler** — cihaz bazında kurulu liste + açık/kapalı durumu, eksikler için tek tıkla mağaza sayfası, şifreli ayar paketleri.
-- **Okuma listesi & ayarlar** — iki yönlü okuma listesi senkronu ve `chrome.privacy` ayarlarının senkronu.
+- **Eklentiler** — cihaz bazında kurulu liste + açık/kapalı durumu, eksikler için tek tıkla CRX kurulumu (mağaza sayfası yedeği), yerel yardımcı ile şifreli eklenti ayarı yedekleme/geri yükleme.
+- **Okuma listesi & ayarlar** — iki yönlü okuma listesi senkronu, `chrome.privacy` ayarları ve yerel yardımcı ile profil ayarları (ana sayfa, başlangıç sayfaları, indirme klasörü).
 - **E2EE, post-quantum ready** — AES-256-GCM veri şifreleme; hybrid X25519 + ML-KEM-768 cihaz anahtar zarfları.
 - **Sunucu** — Go, GORM + SQLite, Docker, bind mount `./data`; kendi CRX3 eklentisini dağıtır ve otomatik günceller (`update.xml`).
 - **Windows / macOS / Linux** — PowerShell ve POSIX shell tweak scriptleri dahil.

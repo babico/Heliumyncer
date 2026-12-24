@@ -53,6 +53,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb
 @media (max-width: 1200px) { .sidebar { width: 210px; flex-basis: 210px; } }
 .hidden { display: none !important; }
 .hint { color: var(--muted); font-size: 12px; }
+.hint.ok { color: var(--accent2); }
+.hint.err { color: var(--danger); }
+.check-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; cursor: pointer; }
+.check-row input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; flex: 0 0 auto; }
 .note { margin-top: 10px; font-size: 12.5px; color: var(--muted); }
 .note.err { color: var(--danger); }
 .note.ok { color: var(--accent2); }

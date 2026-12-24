@@ -145,7 +145,7 @@ for (const ev of ['onCreated', 'onUpdated', 'onRemoved', 'onMoved']) {
   } catch { /* ignore */ }
 }
 
-// Extensions
+// Extensions (the dashboard also refreshes missing/local lists on these events)
 for (const ev of ['onInstalled', 'onUninstalled', 'onEnabled', 'onDisabled']) {
   try {
     chrome.management[ev].addListener(() => {
@@ -236,6 +236,7 @@ const handlers = {
     return await engine.syncNow({ force: true });
   },
   'settings:preview': async () => await C.capturePrivacy(),
+  'settings:saveProfilePrefs': async (m) => await engine.saveProfilePrefs(m.prefs || {}),
 
   'devices:list': async () => await engine.listDevices(),
   'devices:revoke': async (m) => await engine.revokeDevice(m.deviceId),
@@ -256,7 +257,8 @@ const handlers = {
   'remote:get': async () => await engine.getRemoteState(),
   'local:extensions': async () => await Ext.listLocalExtensions(),
   'extensions:setEnabled': async (m) => { await Ext.setExtensionEnabled(m.id, m.enabled); return { ok: true }; },
-  'extensions:install': async (m) => await Ext.openInstallPage(m.ext || { id: m.id }),
+  'extensions:install': async (m) => await Ext.openInstallPage(m.ext || { id: m.id }, m.mode || 'crx'),
+  'extensions:installBulk': async (m) => await Ext.openBulkCrxInstall(m.exts || [], { active: false }),
   'ext:settings:upload': async (m) => await engine.uploadExtensionSettings(m),
   'session:restore': async (m) => ({ restored: await Tabs.restoreSessionPayload(m.payload || m.session) }),
   'mirror:close': async (m) => { await Tabs.closeMirror(m.deviceId); return { ok: true }; },

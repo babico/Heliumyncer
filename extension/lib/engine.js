@@ -703,6 +703,11 @@ export async function uploadExtensionSettings(payload) {
   return await C.uploadExtensionSettings(cfg, api, adk, payload);
 }
 
+export async function saveProfilePrefs(prefs) {
+  const clean = await C.saveProfilePrefs(prefs || {});
+  return { prefs: clean, ts: Date.now() };
+}
+
 export async function historyBackfill(days = 90) {
   const res = await C.backfillLocalHistory(Number(days) || 90);
   if (res.added > 0) {

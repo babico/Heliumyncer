@@ -13,7 +13,7 @@
       <div class="logo">H</div>
       <div>
         <div class="brand-title">Heliumyncer</div>
-        <div class="brand-sub" id="sidebarSub">v0.1.0</div>
+        <div class="brand-sub" id="sidebarSub">v0.2.0</div>
       </div>
     </div>
     <nav id="nav">
@@ -220,10 +220,23 @@
     <!-- EXTENSIONS -->
     <section class="section hidden" id="section-extensions">
       <h1 data-i18n="nav.extensions">Extensions</h1>
-      <p class="lead" data-i18n="ext.lead">The extension list and enabled/disabled state sync across devices. Extensions missing on this device can be installed from the store page with one click.</p>
-      <div class="card"><h2 data-i18n="ext.missingTitle">Missing on this device (installed on other devices)</h2><div id="missingExtensionsContainer"></div></div>
+      <p class="lead" data-i18n="ext.lead">The extension list and enabled/disabled state sync across devices. Missing extensions on this device can be installed directly via the CRX install prompt (or the store page as fallback), individually or in bulk.</p>
+      <div class="card">
+        <div class="row between">
+          <h2 data-i18n="ext.missingTitle">Missing on this device (installed on other devices)</h2>
+          <button class="btn small primary hidden" id="bulkInstallExtBtn" data-i18n="ext.bulkInstall">Bulk install all missing</button>
+        </div>
+        <p class="hint" data-i18n="ext.installHint">Install opens the CRX prompt; if nothing happens, use Store page.</p>
+        <div id="bulkInstallHint" class="hint"></div>
+        <div id="missingExtensionsContainer"></div>
+      </div>
       <div class="card">
         <div class="row between"><h2 data-i18n="ext.localTitle">Extensions on this device</h2><button class="link" id="refreshLocalExtBtn" data-i18n="action.refresh">Refresh</button></div>
+        <div id="extHelperHint" class="hint"></div>
+        <div id="extBackupBar" class="row wrap hidden" style="margin:8px 0">
+          <button class="btn small" id="extBackupAllBtn" data-i18n="ext.backupAllBtn">Back up all extensions' settings</button>
+          <span id="extBackupMsg" class="hint"></span>
+        </div>
         <div id="localExtensionsContainer"></div>
       </div>
       <div class="card"><h2 data-i18n="ext.remoteTitle">Extensions on other devices</h2><div id="remoteExtensionsContainer"></div></div>
@@ -232,7 +245,16 @@
     <!-- EXTENSION SETTINGS -->
     <section class="section hidden" id="section-extsettings">
       <h1 data-i18n="nav.extsettings">Extension Settings</h1>
-      <p class="lead" data-i18n="extsettings.lead">The browser does not let extensions read other extensions' internal storage directly. Heliumyncer carries its own settings automatically; for other extensions you can upload JSON/text settings bundles encrypted and carry them to other devices. Bundles are end-to-end encrypted and can be stored in versions.</p>
+      <p class="lead" data-i18n="extsettings.lead">The browser does not let extensions read other extensions' internal storage directly. Heliumyncer carries its own settings automatically. With the native helper, each extension's settings are exported as a zip bundle, encrypted and carried to other devices; restores are staged and applied when Helium closes. Manual JSON/text bundles still work as a fallback, and all bundles are end-to-end encrypted and can be stored in versions.</p>
+      <div class="card">
+        <h2 data-i18n="extsettings.helperTitle">Native helper</h2>
+        <div id="extHelperStatus" class="hint"></div>
+        <div id="extPendingRow" class="row wrap" style="margin-top:6px">
+          <span id="extPendingInfo" class="hint"></span>
+          <button class="btn small hidden" id="clearPendingBtn" data-i18n="extsettings.clearPending">Clear pending</button>
+        </div>
+        <div id="extRestoreHint" class="hint hidden" style="margin-top:6px" data-i18n="extsettings.restoreNeedsHelper">Restore to this device requires the native helper (run the tweak script again).</div>
+      </div>
       <div class="card">
         <h2 data-i18n="extsettings.uploadTitle">Upload extension settings bundle</h2>
         <div class="grid2">
@@ -267,13 +289,49 @@
     <!-- SETTINGS -->
     <section class="section hidden" id="section-settings">
       <h1 data-i18n="nav.settings">Settings</h1>
-      <p class="lead" data-i18n="settings.lead">Browser privacy settings accessible to extensions (chrome.privacy) and Heliumyncer preferences are synced. The browser's full internal Preferences file is not reachable through extension APIs; settings like theme/homepage are out of scope.</p>
+      <p class="lead" data-i18n="settings.lead">Browser privacy settings accessible to extensions (chrome.privacy) and Heliumyncer preferences are synced. With the native helper, profile-level settings (homepage, startup pages, download folder, save prompt) are also read, staged and synced. Without the helper, chrome.privacy sync still works.</p>
       <div class="card">
         <div class="row wrap">
           <button class="btn primary" id="settingsPushBtn" data-i18n="settings.pushBtn">Publish privacy settings now</button>
           <button class="btn" id="settingsRefreshBtn" data-i18n="action.refresh">Refresh</button>
         </div>
         <div id="settingsRemoteInfo" class="hint"></div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="settings.profileTitle">Browser profile settings (native helper)</h2>
+        <div id="profilePrefsUnavailable" class="hint" data-i18n="settings.profileHelperHint">Run the tweak script again to install the native helper; then profile-level settings (homepage, startup, download folder) can be synced. chrome.privacy sync still works.</div>
+        <div id="profilePrefsForm" class="hidden">
+          <div id="profileHelperInfo" class="hint" style="margin-bottom:8px"></div>
+          <div class="field">
+            <label for="profileHomepage" data-i18n="settings.homepage">Homepage URL</label>
+            <input type="text" id="profileHomepage" autocomplete="off">
+          </div>
+          <label class="check-row"><input type="checkbox" id="profileHomepageNewTab"><span data-i18n="settings.homepageIsNewTab">Homepage is new tab</span></label>
+          <label class="check-row"><input type="checkbox" id="profileShowHomeButton"><span data-i18n="settings.showHomeButton">Show Home button</span></label>
+          <div class="field" style="margin-top:10px">
+            <label for="profileRestoreOnStartup" data-i18n="settings.restoreOnStartup">On startup</label>
+            <select id="profileRestoreOnStartup">
+              <option value="1" data-i18n="settings.restoreLastSession">Restore last session</option>
+              <option value="4" data-i18n="settings.restoreOpenUrls">Open specific pages</option>
+              <option value="5" data-i18n="settings.restoreNewTab">Open new tab</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="profileStartupUrls" data-i18n="settings.startupUrls">Startup URLs (one per line)</label>
+            <textarea id="profileStartupUrls" rows="3"></textarea>
+          </div>
+          <div class="field">
+            <label for="profileDownloadDir" data-i18n="settings.downloadDir">Download folder</label>
+            <input type="text" id="profileDownloadDir" autocomplete="off">
+          </div>
+          <label class="check-row"><input type="checkbox" id="profilePromptForDownload"><span data-i18n="settings.promptForDownload">Ask where to save each file</span></label>
+          <div class="row wrap" style="margin-top:10px">
+            <button class="btn primary" id="profileSaveBtn" data-i18n="settings.saveSyncBtn">Save &amp; sync</button>
+            <button class="btn" id="profileReloadBtn" data-i18n="action.reload">Reload</button>
+            <span id="profilePrefsMsg" class="hint"></span>
+          </div>
+          <p class="hint" data-i18n="settings.profileNote" style="margin:8px 0 0">Applied when Helium closes; synced to other devices.</p>
+        </div>
       </div>
       <div class="card"><h2 data-i18n="settings.localTitle">Supported privacy settings on this device</h2><div id="settingsLocalTable" class="table-wrap"></div></div>
     </section>

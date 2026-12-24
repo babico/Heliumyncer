@@ -11,6 +11,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -588,5 +590,62 @@ func TestConfigValidation(t *testing.T) {
 	cfg.InsecureHTTP = true
 	if err := cfg.Validate(); err != nil {
 		t.Fatalf("expected valid LAN config: %v", err)
+	}
+}
+
+func TestHelperDownload(t *testing.T) {
+	helpers := t.TempDir()
+	t.Setenv("HELIUM_SYNCER_HELPERS_DIR", helpers)
+	payload := []byte("dummy-helper-binary-\x00\x01\x02")
+	if err := os.WriteFile(filepath.Join(helpers, "heliumyncer-helper-windows-amd64.exe"), payload, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(helpers, "heliumyncer-helper-linux-arm64"), payload, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e := newTestEnv(t, "invite")
+
+	resp, _, raw := e.do("GET", "/ext/helper/windows-amd64", "", nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("windows-amd64 status %d: %s", resp.StatusCode, raw)
+	}
+	if !bytes.Equal(raw, payload) {
+		t.Fatalf("windows-amd64 body mismatch: %q", raw)
+	}
+	if ct := resp.Header.Get("Content-Type"); ct != "application/octet-stream" {
+		t.Fatalf("content-type = %q", ct)
+	}
+	if cd := resp.Header.Get("Content-Disposition"); !strings.Contains(cd, "attachment") || !strings.Contains(cd, "heliumyncer-helper-windows-amd64.exe") {
+		t.Fatalf("content-disposition = %q", cd)
+	}
+
+	resp, _, raw = e.do("GET", "/ext/helper/linux-arm64", "", nil)
+	if resp.StatusCode != http.StatusOK || !bytes.Equal(raw, payload) {
+		t.Fatalf("linux-arm64 status %d body=%q", resp.StatusCode, raw)
+	}
+	if cd := resp.Header.Get("Content-Disposition"); !strings.Contains(cd, "heliumyncer-helper-linux-arm64") || strings.Contains(cd, ".exe") {
+		t.Fatalf("linux content-disposition = %q", cd)
+	}
+
+	// Missing file for a valid target -> 404 helper_not_found.
+	resp, m, raw := e.do("GET", "/ext/helper/darwin-amd64", "", nil)
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("missing helper status %d: %s", resp.StatusCode, raw)
+	}
+	errObj, _ := m["error"].(map[string]any)
+	if errObj == nil || errObj["code"] != "helper_not_found" {
+		t.Fatalf("missing helper error body: %s", raw)
+	}
+
+	// Invalid targets -> 404 helper_not_found.
+	for _, target := range []string{"plan9-mips", "windows-amd64.exe", "linux-amd64.zip", "bad-target"} {
+		resp, m, raw = e.do("GET", "/ext/helper/"+target, "", nil)
+		if resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("invalid target %q status %d: %s", target, resp.StatusCode, raw)
+		}
+		errObj, _ = m["error"].(map[string]any)
+		if errObj == nil || errObj["code"] != "helper_not_found" {
+			t.Fatalf("invalid target %q error body: %s", target, raw)
+		}
 	}
 }

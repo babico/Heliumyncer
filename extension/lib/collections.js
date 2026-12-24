@@ -17,10 +17,15 @@ import {
   bytesToB64, b64ToBytes, isHttpUrl, clampString,
 } from './util.js';
 import { t, LError, collectionLabel } from './i18n.js';
+import { prefsStage } from './native.js';
 
 const AUTO_SNAPSHOT_COLLECTIONS = new Set(['bookmarks', 'settings', 'reading_list', 'sessions']);
 const AUTO_SNAPSHOT_MIN_MS = 10 * 60 * 1000;
 const MAX_VERSIONS_PER_COLLECTION = 30;
+// Server sync/append accepts encrypted entries up to 8 MB (decoded ciphertext).
+const MAX_ENTRY_BYTES = 8 << 20;
+const PROFILE_PREFS_KEY = 'hs.profilePrefs';
+const PROFILE_PREFS_LAST_REMOTE_KEY = 'hs.settings.profilePrefsLastRemote';
 
 // ---------- reading list ----------
 
@@ -122,6 +127,65 @@ export async function applyPrivacy(map) {
   return { applied, skipped };
 }
 
+// ---------- profile prefs (native helper, optional) ----------
+
+// Keeps only the known profile-level pref fields, with basic coercion.
+export function sanitizeProfilePrefs(input) {
+  const src = (input && typeof input === 'object') ? input : {};
+  const out = {};
+  if (typeof src.homepage === 'string') out.homepage = clampString(src.homepage, 2048);
+  if (typeof src.homepageIsNewTab === 'boolean') out.homepageIsNewTab = src.homepageIsNewTab;
+  if (src.showHomeButton === true || src.showHomeButton === false || src.showHomeButton === null) {
+    out.showHomeButton = src.showHomeButton;
+  }
+  if ([1, 4, 5].includes(Number(src.restoreOnStartup))) {
+    out.restoreOnStartup = Number(src.restoreOnStartup);
+  }
+  if (Array.isArray(src.startupUrls)) {
+    out.startupUrls = src.startupUrls
+      .map((u) => clampString(u, 2048).trim())
+      .filter(Boolean)
+      .slice(0, 100);
+  }
+  if (typeof src.downloadDir === 'string') out.downloadDir = clampString(src.downloadDir, 1024);
+  if (typeof src.promptForDownload === 'boolean') out.promptForDownload = src.promptForDownload;
+  return out;
+}
+
+export async function getStoredProfilePrefs() {
+  const raw = await chrome.storage.local.get(PROFILE_PREFS_KEY);
+  const v = raw[PROFILE_PREFS_KEY];
+  if (!v || typeof v !== 'object') return null;
+  const clean = sanitizeProfilePrefs(v);
+  return Object.keys(clean).length ? clean : null;
+}
+
+export async function saveProfilePrefs(prefs) {
+  const clean = sanitizeProfilePrefs(prefs);
+  await chrome.storage.local.set({ [PROFILE_PREFS_KEY]: clean });
+  return clean;
+}
+
+// Stages remote profile prefs via the helper when the payload changed.
+// A missing helper is never fatal; sync keeps working.
+export async function applyProfilePrefsRemote(profilePrefs) {
+  const clean = sanitizeProfilePrefs(profilePrefs);
+  if (!Object.keys(clean).length) return { changed: false, staged: false };
+  const json = JSON.stringify(clean);
+  const raw = await chrome.storage.local.get(PROFILE_PREFS_LAST_REMOTE_KEY);
+  if (raw[PROFILE_PREFS_LAST_REMOTE_KEY] === json) return { changed: false, staged: false };
+  await chrome.storage.local.set({
+    [PROFILE_PREFS_LAST_REMOTE_KEY]: json,
+    [PROFILE_PREFS_KEY]: clean,
+  });
+  let staged = false;
+  try {
+    await prefsStage(clean);
+    staged = true;
+  } catch { /* native helper unavailable */ }
+  return { changed: true, staged };
+}
+
 // ---------- collection payload builders ----------
 
 export async function buildCollectionPayload(cfg, collection) {
@@ -152,7 +216,10 @@ export async function buildCollectionPayload(cfg, collection) {
     }
     case 'settings': {
       const privacy = await capturePrivacy();
-      return { ...base, privacy, prefs: cfg.prefs };
+      const payload = { ...base, privacy, prefs: cfg.prefs };
+      const profilePrefs = await getStoredProfilePrefs();
+      if (profilePrefs) payload.profilePrefs = profilePrefs;
+      return payload;
     }
     case 'history': {
       const archive = await getHistoryArchive();
@@ -181,6 +248,10 @@ export async function restoreSnapshotPayload(cfg, api, adk, collection, payload)
       const res = await applyPrivacy(payload.privacy || {});
       if (payload.prefs && typeof payload.prefs === 'object') {
         await patchConfig({ prefs: { ...cfg.prefs, ...payload.prefs } });
+      }
+      if (payload.profilePrefs && typeof payload.profilePrefs === 'object') {
+        const clean = await saveProfilePrefs(payload.profilePrefs);
+        try { await prefsStage(clean); } catch { /* native helper unavailable */ }
       }
       return t('restore.settings', { count: res.applied });
     }
@@ -529,14 +600,17 @@ export async function applyRemoteEntry(cfg, adk, entry) {
     case 'extension_settings': {
       if (!payload.extId) return;
       const ts = payload.ts || entry.ts || Date.now();
+      const bundle = {
+        extId: payload.extId, name: payload.name || payload.extId,
+        label: payload.label || '', dataB64: payload.dataB64 || '',
+        deviceId: payload.deviceId || '', deviceName: payload.deviceName || '',
+        ts,
+      };
+      if (payload.format) bundle.format = String(payload.format).slice(0, 16);
+      if (payload.helper) bundle.helper = true;
       await updateRemote((remote) => {
         remote.extensionSettings = remote.extensionSettings || {};
-        remote.extensionSettings[payload.extId] = {
-          extId: payload.extId, name: payload.name || payload.extId,
-          label: payload.label || '', dataB64: payload.dataB64 || '',
-          deviceId: payload.deviceId || '', deviceName: payload.deviceName || '',
-          ts,
-        };
+        remote.extensionSettings[payload.extId] = bundle;
       });
       return;
     }
@@ -558,11 +632,18 @@ export async function applyRemoteEntry(cfg, adk, entry) {
         const cfgNow = await getConfig();
         await patchConfig({ prefs: { ...cfgNow.prefs, ...payload.prefs } });
       }
+      let profileRes = { changed: false, staged: false };
+      if (payload.profilePrefs && typeof payload.profilePrefs === 'object') {
+        try { profileRes = await applyProfilePrefsRemote(payload.profilePrefs); }
+        catch { /* profile prefs are best-effort and must not break settings sync */ }
+      }
       await updateRemote((remote) => {
         remote.settings = {
           deviceId: payload.deviceId, deviceName: payload.deviceName || 'Device',
           ts: payload.ts || entry.ts || Date.now(),
           privacyKeys: Object.keys(payload.privacy || {}).length, applied: res.applied,
+          profilePrefs: !!(payload.profilePrefs && typeof payload.profilePrefs === 'object'),
+          profileStaged: !!profileRes.staged,
         };
       });
       return;
@@ -574,7 +655,7 @@ export async function applyRemoteEntry(cfg, adk, entry) {
 
 // ---------- extension settings bundles ----------
 
-export async function uploadExtensionSettings(cfg, api, adk, { extId, name, label, dataText, dataB64 }) {
+export async function uploadExtensionSettings(cfg, api, adk, { extId, name, label, dataText, dataB64, format, helper }) {
   extId = String(extId || '').trim();
   if (!extId) throw LError('err.extIdRequired');
   let b64 = dataB64;
@@ -582,18 +663,28 @@ export async function uploadExtensionSettings(cfg, api, adk, { extId, name, labe
     if (typeof dataText !== 'string' || !dataText.trim()) throw LError('err.settingsEmpty');
     b64 = bytesToB64(utf8(dataText));
   }
+  b64 = String(b64);
   const payload = {
     extId, name: clampString(name || extId, 120), label: clampString(label || '', 120),
     ts: Date.now(), deviceId: cfg.deviceId, deviceName: cfg.deviceName, dataB64: b64,
   };
+  if (format) payload.format = clampString(format, 16);
+  if (helper) payload.helper = true;
+  const payloadBytes = utf8(JSON.stringify(payload)).length + 64;
+  if (payloadBytes > MAX_ENTRY_BYTES) {
+    throw LError('err.bundleTooLarge', { limit: '8 MB' });
+  }
   const data = await sealCollection(adk, 'extension_settings', payload);
   await api.append([{ collection: 'extension_settings', data, ts: payload.ts }]);
+  const bundle = {
+    extId, name: payload.name, label: payload.label, dataB64: b64,
+    deviceId: cfg.deviceId, deviceName: cfg.deviceName, ts: payload.ts,
+  };
+  if (payload.format) bundle.format = payload.format;
+  if (payload.helper) bundle.helper = true;
   await updateRemote((remote) => {
     remote.extensionSettings = remote.extensionSettings || {};
-    remote.extensionSettings[extId] = {
-      extId, name: payload.name, label: payload.label, dataB64: b64,
-      deviceId: cfg.deviceId, deviceName: cfg.deviceName, ts: payload.ts,
-    };
+    remote.extensionSettings[extId] = bundle;
   });
   return { extId, ts: payload.ts };
 }

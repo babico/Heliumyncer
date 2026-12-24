@@ -1,13 +1,22 @@
 // Heliumyncer options / dashboard UI.
 import {
   escapeHtml, formatBytes, formatTime, relativeTime, isHttpUrl, b64ToBytes,
+  bytesToB64, isZipB64, isZipBytes,
 } from './lib/util.js';
 import {
   initI18n, applyStaticI18n, setLang, getLang, setCachedLang, t, statusErrorText, storedErrorText,
-  collectionLabel, isSupportedLang, LANG_KEY,
+  collectionLabel, isSupportedLang, LANG_KEY, LError,
 } from './lib/i18n.js';
+import { crxInstallUrlFor, storeUrlFor, MAX_BULK_INSTALL } from './lib/extensions.js';
+import {
+  nativePing, prefsGet, prefsStage, pendingList, pendingClear,
+  extExport, extReadAll, extWriteAll, extStage,
+} from './lib/native.js';
 
 const $ = (id) => document.getElementById(id);
+
+// Kept under the server's 8 MB encrypted entry limit after base64 + metadata.
+const MAX_HELPER_ZIP_BYTES = 6 * 1024 * 1024 - 8192;
 
 function errText(e) {
   if (e && e.i18nKey) {
@@ -49,6 +58,8 @@ const S = {
   versions: [],
   missingExts: new Map(),
   sessionCurrentMap: new Map(),
+  native: { checked: false, available: false, info: null, error: '' },
+  pending: { prefs: false, extensions: [] },
 };
 
 const PREF_DEFS = [
@@ -115,9 +126,9 @@ async function onSectionShown(name) {
   if (name === 'versions') await loadVersions();
   if (name === 'sessions') await loadSessionVersions();
   if (name === 'reading') await loadReading();
-  if (name === 'settings') await loadSettingsPreview();
-  if (name === 'extsettings') { populateExtSettingsSelect(); renderExtSettingsList(); }
-  if (name === 'extensions') await refreshLocalExts();
+  if (name === 'settings') await loadSettingsSection();
+  if (name === 'extsettings') await loadExtSettingsSection();
+  if (name === 'extensions') await loadExtensionsSection();
 }
 
 // ---------- render: sidebar / connect / overview ----------
@@ -364,7 +375,45 @@ async function loadSessionVersions() {
   } catch (e) { $('sessionVersionsContainer').innerHTML = '<div class="empty">' + escapeHtml(errText(e)) + '</div>'; }
 }
 
+// ---------- native helper status ----------
+
+function nativeErrText(e) {
+  if (e && e.i18nKey) return errText(e);
+  const code = e && e.code ? String(e.code) : '';
+  const msg = (e && e.message) ? String(e.message) : '';
+  if (code === 'no_storage' || code === 'empty'
+    || /extension settings directory not found|settings directory not found|no (stored )?settings|no storage|storage is empty/i.test(msg)) {
+    return t('extsettings.noStorage');
+  }
+  if (msg) return t('err.nativeFailed', { error: msg });
+  return errText(e);
+}
+
+async function refreshNative(force = false) {
+  if (S.native.checked && !force) return S.native;
+  try {
+    const info = await nativePing();
+    S.native = { checked: true, available: true, info: info || {}, error: '' };
+  } catch (e) {
+    S.native = { checked: true, available: false, info: null, error: errText(e) };
+  }
+  return S.native;
+}
+
+function helperReadyText(info) {
+  info = info || {};
+  return {
+    version: info.version || '?', os: info.os || '?', arch: info.arch || '?',
+    profile: info.profile || '—',
+  };
+}
+
 // ---------- extensions ----------
+
+async function loadExtensionsSection() {
+  await refreshNative(true);
+  await refreshLocalExts();
+}
 
 async function refreshLocalExts() {
   if (!S.status || !S.status.connected) return;
@@ -372,11 +421,35 @@ async function refreshLocalExts() {
   renderExtensions();
 }
 
+function backupEligibleExts() {
+  return (S.localExts || []).filter((e) => e && e.id && e.type === 'extension' && !e.isSelf);
+}
+
+async function backupExtensionSettings(ext, statusFn) {
+  const name = ext.name || ext.id;
+  if (typeof statusFn === 'function') statusFn(t('extsettings.backupProgress', { name }));
+  const exp = await extExport(ext.id);
+  const bytes = await extReadAll(`snapshots/${ext.id}.zip`, MAX_HELPER_ZIP_BYTES);
+  if (!bytes || !bytes.length) throw LError('extsettings.noStorage');
+  if (typeof statusFn === 'function') statusFn(t('extsettings.backupUploading', { name }));
+  const dataB64 = bytesToB64(bytes);
+  const res = await send('ext:settings:upload', {
+    extId: ext.id,
+    name: ext.name || (exp && exp.name) || ext.id,
+    label: t('extsettings.helperBackupLabel'),
+    dataB64,
+    format: 'zip',
+    helper: true,
+  });
+  return { res, size: bytes.length };
+}
+
 function renderExtensions() {
   const st = S.status;
   const remote = S.remote || {};
   const local = S.localExts || [];
   const localMap = new Map(local.map((e) => [e.id, e]));
+  const helperReady = !!(S.native && S.native.available);
   // Missing on this device
   S.missingExts = new Map();
   for (const dev of Object.values(remote.extensions || {})) {
@@ -387,35 +460,80 @@ function renderExtensions() {
       if (!S.missingExts.has(ext.id)) S.missingExts.set(ext.id, { ...ext, seenOn: dev.deviceName || t('label.device') });
     }
   }
-  if (!S.missingExts.size) {
+  const missing = [...S.missingExts.values()];
+  const bulkBtn = $('bulkInstallExtBtn');
+  const bulkHint = $('bulkInstallHint');
+  if (!missing.length) {
     $('missingExtensionsContainer').innerHTML = `<div class="empty">${escapeHtml(t('ext.noMissing'))}</div>`;
+    if (bulkBtn) bulkBtn.classList.add('hidden');
+    if (bulkHint) bulkHint.textContent = '';
   } else {
-    $('missingExtensionsContainer').innerHTML = [...S.missingExts.values()].map((e) => `
+    if (bulkBtn) bulkBtn.classList.remove('hidden');
+    if (bulkHint) bulkHint.textContent = missing.length > MAX_BULK_INSTALL ? t('ext.bulkCapHint', { max: MAX_BULK_INSTALL }) : '';
+    $('missingExtensionsContainer').innerHTML = missing.map((e) => {
+      const canStore = /^[a-p]{32}$/.test(String(e.id || ''));
+      return `
       <div class="device-card">
         <div class="row between">
           <div><div class="name">${escapeHtml(e.name || e.id)}</div><div class="meta">${e.version ? escapeHtml(e.version) + ' · ' : ''}${escapeHtml(t('ext.installedOn', { device: e.seenOn }))} · <code>${escapeHtml(e.id)}</code></div></div>
-          <button class="btn small install-ext-btn" data-id="${escapeHtml(e.id)}">${escapeHtml(t('action.install'))}</button>
+          <div class="row wrap">
+            <button class="btn small primary install-ext-btn" data-id="${escapeHtml(e.id)}">${escapeHtml(t('action.install'))}</button>
+            ${canStore ? `<button class="link store-ext-btn" data-id="${escapeHtml(e.id)}">${escapeHtml(t('action.storePage'))}</button>` : ''}
+          </div>
         </div>
-      </div>`).join('');
+      </div>`;
+    }).join('');
     $('missingExtensionsContainer').querySelectorAll('.install-ext-btn').forEach((b) => b.addEventListener('click', async () => {
       const ext = S.missingExts.get(b.getAttribute('data-id'));
+      if (!ext) return;
+      const url = crxInstallUrlFor(ext) || storeUrlFor(ext);
+      if (!url) { flash(t('err.installUrlNotFound'), 'err'); return; }
       b.disabled = true;
-      try { await send('extensions:install', { ext }); flash(t('toast.storeOpened', { name: ext.name || ext.id }), 'ok'); }
+      try { await chrome.tabs.create({ url, active: true }); flash(t('toast.installOpened', { name: ext.name || ext.id }), 'ok'); }
+      catch (e) { flash(errText(e), 'err'); }
+      b.disabled = false;
+    }));
+    $('missingExtensionsContainer').querySelectorAll('.store-ext-btn').forEach((b) => b.addEventListener('click', async () => {
+      const ext = S.missingExts.get(b.getAttribute('data-id'));
+      if (!ext) return;
+      const url = storeUrlFor(ext);
+      if (!url) { flash(t('err.installUrlNotFound'), 'err'); return; }
+      b.disabled = true;
+      try { await chrome.tabs.create({ url, active: true }); flash(t('toast.storeOpened', { name: ext.name || ext.id }), 'ok'); }
       catch (e) { flash(errText(e), 'err'); }
       b.disabled = false;
     }));
   }
+  // Helper status + backup bar
+  const helperHint = $('extHelperHint');
+  if (helperHint) {
+    if (helperReady) {
+      helperHint.textContent = t('ext.helperReady', helperReadyText(S.native.info));
+      helperHint.className = 'hint ok';
+    } else {
+      helperHint.textContent = t('ext.helperHint');
+      helperHint.className = 'hint';
+    }
+  }
+  const eligible = backupEligibleExts();
+  const backupBar = $('extBackupBar');
+  if (backupBar) backupBar.classList.toggle('hidden', !helperReady || !eligible.length);
   // Local list
   if (!local.length) {
     $('localExtensionsContainer').innerHTML = `<div class="empty">${escapeHtml(t('ext.noLocal'))}</div>`;
   } else {
-    $('localExtensionsContainer').innerHTML = `<table><thead><tr><th>${escapeHtml(t('table.enabled'))}</th><th>${escapeHtml(t('table.extension'))}</th><th>${escapeHtml(t('table.version'))}</th><th>ID</th></tr></thead><tbody>${local.map((e) => `
+    const showActions = helperReady && eligible.length > 0;
+    $('localExtensionsContainer').innerHTML = `<table><thead><tr><th>${escapeHtml(t('table.enabled'))}</th><th>${escapeHtml(t('table.extension'))}</th><th>${escapeHtml(t('table.version'))}</th><th>ID</th>${showActions ? `<th>${escapeHtml(t('table.actions'))}</th>` : ''}</tr></thead><tbody>${local.map((e) => {
+      const canBackup = showActions && e.type === 'extension' && !e.isSelf;
+      return `
       <tr>
         <td><input type="checkbox" class="ext-toggle" data-id="${escapeHtml(e.id)}" ${e.enabled ? 'checked' : ''} ${(!e.mayDisable || e.isSelf) ? 'disabled' : ''}></td>
         <td><b>${escapeHtml(e.name)}</b>${e.isSelf ? '<span class="badge">' + escapeHtml(t('ext.thisBadge')) + '</span>' : ''}${e.installType === 'development' ? '<span class="chip warn">unpacked</span>' : ''}</td>
         <td>${escapeHtml(e.version || '')}</td>
         <td><code>${escapeHtml(e.id)}</code></td>
-      </tr>`).join('')}</tbody></table>`;
+        ${showActions ? `<td>${canBackup ? `<button class="btn small ext-backup-btn" data-id="${escapeHtml(e.id)}">${escapeHtml(t('ext.backupBtn'))}</button>` : ''}</td>` : ''}
+      </tr>`;
+    }).join('')}</tbody></table>`;
     $('localExtensionsContainer').querySelectorAll('.ext-toggle').forEach((cb) => cb.addEventListener('change', async () => {
       cb.disabled = true;
       try {
@@ -424,6 +542,27 @@ function renderExtensions() {
         await refreshAfterChange();
       } catch (e) { flash(errText(e), 'err'); cb.checked = !cb.checked; }
       cb.disabled = false;
+    }));
+    $('localExtensionsContainer').querySelectorAll('.ext-backup-btn').forEach((b) => b.addEventListener('click', async () => {
+      const ext = (S.localExts || []).find((x) => x.id === b.getAttribute('data-id'));
+      if (!ext) return;
+      const name = ext.name || ext.id;
+      b.disabled = true;
+      setMsg('extBackupMsg', t('extsettings.backupProgress', { name }));
+      try {
+        await backupExtensionSettings(ext, (txt) => setMsg('extBackupMsg', txt));
+        S.remote = await send('remote:get');
+        renderExtSettingsList();
+        setMsg('extBackupMsg', t('toast.extBackupDone', { name }), 'ok');
+        flash(t('toast.extBackupDone', { name }), 'ok');
+      } catch (e) {
+        const msg = nativeErrText(e);
+        setMsg('extBackupMsg', msg, 'err');
+        flash(msg, 'err');
+        await refreshNative(true).catch(() => {});
+        renderExtensions();
+      }
+      b.disabled = false;
     }));
   }
   // Remote lists
@@ -441,6 +580,13 @@ function renderExtensions() {
 
 // ---------- extension settings ----------
 
+async function loadExtSettingsSection() {
+  try { S.localExts = await send('local:extensions'); } catch { /* keep previous */ }
+  populateExtSettingsSelect();
+  await refreshExtSettingsHelper();
+  renderExtSettingsList();
+}
+
 function populateExtSettingsSelect() {
   const sel = $('extSettingsExt');
   if (!sel) return;
@@ -452,37 +598,119 @@ function populateExtSettingsSelect() {
   if (current && !$('extSettingsName').value) $('extSettingsName').value = current.name;
 }
 
+async function refreshExtSettingsHelper() {
+  const statusEl = $('extHelperStatus');
+  if (statusEl) {
+    statusEl.textContent = t('extsettings.helperChecking');
+    statusEl.className = 'hint';
+  }
+  await refreshNative(true);
+  if (!statusEl) return;
+  const pendingRow = $('extPendingRow');
+  const pendingInfo = $('extPendingInfo');
+  const clearBtn = $('clearPendingBtn');
+  const restoreHint = $('extRestoreHint');
+  if (!S.native.available) {
+    statusEl.textContent = t('extsettings.helperUnavailable');
+    statusEl.className = 'hint';
+    if (pendingRow) pendingRow.classList.add('hidden');
+    if (restoreHint) restoreHint.classList.remove('hidden');
+    S.pending = { prefs: false, extensions: [] };
+    return;
+  }
+  statusEl.textContent = t('extsettings.helperReady', helperReadyText(S.native.info));
+  statusEl.className = 'hint ok';
+  if (restoreHint) restoreHint.classList.add('hidden');
+  if (pendingRow) pendingRow.classList.remove('hidden');
+  try {
+    S.pending = await pendingList();
+  } catch {
+    S.pending = { prefs: false, extensions: [] };
+  }
+  const ids = S.pending.extensions || [];
+  const hasPending = !!S.pending.prefs || ids.length > 0;
+  if (pendingInfo) {
+    if (ids.length && S.pending.prefs) pendingInfo.textContent = t('extsettings.pendingBoth', { ids: ids.join(', ') });
+    else if (ids.length) pendingInfo.textContent = t('extsettings.pendingExts', { ids: ids.join(', ') });
+    else if (S.pending.prefs) pendingInfo.textContent = t('extsettings.pendingPrefs');
+    else pendingInfo.textContent = t('extsettings.pendingNone');
+  }
+  if (clearBtn) clearBtn.classList.toggle('hidden', !hasPending);
+}
+
+function isZipBundle(b) {
+  if (!b) return false;
+  if (String(b.format || '').toLowerCase() === 'zip') return true;
+  return isZipB64(b.dataB64 || '');
+}
+
 function renderExtSettingsList() {
   const bundles = Object.values((S.remote && S.remote.extensionSettings) || {});
   if (!bundles.length) {
     $('extSettingsList').innerHTML = `<div class="empty">${escapeHtml(t('extsettings.noBundles'))}</div>`;
     return;
   }
+  const helperReady = !!(S.native && S.native.available);
   $('extSettingsList').innerHTML = `<table><thead><tr><th>${escapeHtml(t('table.extension'))}</th><th>${escapeHtml(t('table.label'))}</th><th>${escapeHtml(t('table.device'))}</th><th>${escapeHtml(t('table.time'))}</th><th>${escapeHtml(t('table.size'))}</th><th></th></tr></thead><tbody>${bundles.map((b) => {
     const size = Math.floor((b.dataB64 || '').length * 3 / 4);
+    const zip = isZipBundle(b);
     return `<tr>
-      <td><b>${escapeHtml(b.name || b.extId)}</b><br><code>${escapeHtml(b.extId)}</code></td>
+      <td><b>${escapeHtml(b.name || b.extId)}</b><br><code>${escapeHtml(b.extId)}</code>${zip ? ' <span class="chip">' + escapeHtml(t('extsettings.zipBadge')) + '</span>' : ''}</td>
       <td>${escapeHtml(b.label || '—')}</td>
       <td>${escapeHtml(b.deviceName || '—')}</td>
       <td style="white-space:nowrap">${escapeHtml(formatTime(b.ts))}</td>
       <td>${escapeHtml(formatBytes(size))}</td>
-      <td><button class="btn small dl-extset-btn" data-ext="${escapeHtml(b.extId)}">${escapeHtml(t('action.download'))}</button></td>
+      <td style="white-space:nowrap">${zip ? `<button class="btn small restore-extset-btn" data-ext="${escapeHtml(b.extId)}" ${helperReady ? '' : 'disabled'} title="${escapeHtml(helperReady ? '' : t('extsettings.restoreNeedsHelper'))}">${escapeHtml(t('extsettings.restoreBtn'))}</button> ` : ''}<button class="btn small dl-extset-btn" data-ext="${escapeHtml(b.extId)}">${escapeHtml(t('action.download'))}</button></td>
     </tr>`;
   }).join('')}</tbody></table>`;
   $('extSettingsList').querySelectorAll('.dl-extset-btn').forEach((btn) => btn.addEventListener('click', () => {
     const b = (S.remote.extensionSettings || {})[btn.getAttribute('data-ext')];
     if (!b || !b.dataB64) return;
     const bytes = b64ToBytes(b.dataB64);
-    let text = '';
-    try { text = new TextDecoder().decode(bytes); } catch { text = ''; }
-    const ext = text.trim().startsWith('{') || text.trim().startsWith('[') ? 'json' : 'txt';
-    const blob = new Blob([bytes], { type: ext === 'json' ? 'application/json' : 'text/plain' });
+    const zip = isZipBundle(b);
+    let ext = 'zip';
+    let mime = 'application/zip';
+    if (!zip) {
+      let text = '';
+      try { text = new TextDecoder().decode(bytes); } catch { text = ''; }
+      ext = text.trim().startsWith('{') || text.trim().startsWith('[') ? 'json' : 'txt';
+      mime = ext === 'json' ? 'application/json' : 'text/plain';
+    }
+    const blob = new Blob([bytes], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `helium-syncer-${String(b.extId).slice(0, 12)}-${ext}.${b.ts || Date.now()}.${ext}`;
+    const baseName = `helium-syncer-${String(b.extId).slice(0, 12)}`;
+    a.download = zip ? `${baseName}-${b.ts || Date.now()}.zip` : `${baseName}-${ext}.${b.ts || Date.now()}.${ext}`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }));
+  $('extSettingsList').querySelectorAll('.restore-extset-btn').forEach((btn) => btn.addEventListener('click', async () => {
+    const extId = btn.getAttribute('data-ext');
+    const b = (S.remote.extensionSettings || {})[extId];
+    if (!b || !b.dataB64) return;
+    btn.disabled = true;
+    setMsg('extSettingsMsg', t('extsettings.restoring'));
+    try {
+      let bytes;
+      try { bytes = b64ToBytes(b.dataB64); } catch { throw LError('extsettings.notZipBundle'); }
+      if (!isZipBytes(bytes)) throw LError('extsettings.notZipBundle');
+      await extWriteAll(`staging/${extId}.zip`, bytes);
+      await extStage(extId);
+      const msg = t('extsettings.restoreStaged');
+      setMsg('extSettingsMsg', msg, 'ok');
+      flash(msg, 'ok');
+      await refreshExtSettingsHelper();
+      renderExtSettingsList();
+    } catch (e) {
+      const msg = nativeErrText(e);
+      setMsg('extSettingsMsg', msg, 'err');
+      flash(msg, 'err');
+      await refreshNative(true).catch(() => {});
+      await refreshExtSettingsHelper().catch(() => {});
+      renderExtSettingsList();
+    }
+    btn.disabled = false;
   }));
 }
 
@@ -512,6 +740,65 @@ async function loadReading() {
 }
 
 // ---------- settings / privacy ----------
+
+async function loadSettingsSection() {
+  await refreshNative(true);
+  renderProfileHelperState();
+  await Promise.all([loadSettingsPreview(), loadProfilePrefsPanel()]);
+}
+
+function renderProfileHelperState() {
+  const avail = !!(S.native && S.native.available);
+  const unavailable = $('profilePrefsUnavailable');
+  const form = $('profilePrefsForm');
+  if (unavailable) unavailable.classList.toggle('hidden', avail);
+  if (form) form.classList.toggle('hidden', !avail);
+  if (avail && $('profileHelperInfo')) {
+    const info = S.native.info || {};
+    $('profileHelperInfo').textContent = t('settings.profileHelperReady', {
+      version: info.version || '?', profile: info.profile || '—',
+    });
+  }
+}
+
+function fillProfilePrefsForm(p) {
+  p = (p && typeof p === 'object') ? p : {};
+  $('profileHomepage').value = typeof p.homepage === 'string' ? p.homepage : '';
+  $('profileHomepageNewTab').checked = !!p.homepageIsNewTab;
+  $('profileShowHomeButton').checked = p.showHomeButton === true;
+  $('profileRestoreOnStartup').value = String([1, 4, 5].includes(Number(p.restoreOnStartup)) ? Number(p.restoreOnStartup) : 1);
+  $('profileStartupUrls').value = Array.isArray(p.startupUrls) ? p.startupUrls.join('\n') : '';
+  $('profileDownloadDir').value = typeof p.downloadDir === 'string' ? p.downloadDir : '';
+  $('profilePromptForDownload').checked = !!p.promptForDownload;
+}
+
+function readProfilePrefsForm() {
+  const restore = Number($('profileRestoreOnStartup').value);
+  return {
+    homepage: $('profileHomepage').value.trim(),
+    homepageIsNewTab: $('profileHomepageNewTab').checked,
+    showHomeButton: $('profileShowHomeButton').checked,
+    restoreOnStartup: [1, 4, 5].includes(restore) ? restore : 1,
+    startupUrls: $('profileStartupUrls').value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+    downloadDir: $('profileDownloadDir').value.trim(),
+    promptForDownload: $('profilePromptForDownload').checked,
+  };
+}
+
+async function loadProfilePrefsPanel() {
+  renderProfileHelperState();
+  if (!S.native || !S.native.available) return;
+  setMsg('profilePrefsMsg', t('settings.profileLoading'));
+  try {
+    const prefs = await prefsGet();
+    fillProfilePrefsForm(prefs);
+    setMsg('profilePrefsMsg', '');
+  } catch (e) {
+    setMsg('profilePrefsMsg', nativeErrText(e), 'err');
+    await refreshNative(true);
+    renderProfileHelperState();
+  }
+}
 
 async function loadSettingsPreview() {
   try {
@@ -660,6 +947,8 @@ async function rerenderForLanguage() {
   setMsg('authMsg', '');
   setMsg('serverInfoBox', '');
   setMsg('extSettingsMsg', '');
+  setMsg('extBackupMsg', '');
+  setMsg('profilePrefsMsg', '');
   setMsg('versionMsg', '');
   $('historySummary').textContent = '';
   if (S.status) {
@@ -685,6 +974,16 @@ try {
     rerenderForLanguage().catch(() => {});
   });
 } catch { /* ignore */ }
+
+// Refresh the local/missing extension lists when extensions are installed or toggled.
+for (const ev of ['onInstalled', 'onUninstalled', 'onEnabled', 'onDisabled']) {
+  try {
+    chrome.management[ev].addListener(() => {
+      if (!S.status || !S.status.connected) return;
+      refreshLocalExts().catch(() => {});
+    });
+  } catch { /* event missing */ }
+}
 
 $('nav').addEventListener('click', (ev) => {
   const btn = ev.target.closest('.nav-item');
@@ -831,6 +1130,66 @@ $('saveSessionVersionBtn').addEventListener('click', async () => {
 $('refreshSessionVersions').addEventListener('click', () => loadSessionVersions());
 
 $('refreshLocalExtBtn').addEventListener('click', () => refreshLocalExts());
+$('bulkInstallExtBtn').addEventListener('click', async () => {
+  const btn = $('bulkInstallExtBtn');
+  const missing = [...S.missingExts.values()];
+  if (!missing.length) return;
+  btn.disabled = true;
+  let opened = 0;
+  try {
+    for (const ext of missing.slice(0, MAX_BULK_INSTALL)) {
+      const url = crxInstallUrlFor(ext) || storeUrlFor(ext);
+      if (!url) continue;
+      try { await chrome.tabs.create({ url, active: false }); opened++; } catch { /* skip broken tab */ }
+    }
+    flash(t('toast.bulkInstallOpened', { count: opened, total: missing.length }), 'ok');
+  } catch (e) { flash(errText(e), 'err'); }
+  btn.disabled = false;
+});
+$('extBackupAllBtn').addEventListener('click', async () => {
+  const btn = $('extBackupAllBtn');
+  const exts = backupEligibleExts();
+  if (!exts.length) return;
+  btn.disabled = true;
+  let ok = 0;
+  const errors = [];
+  for (let i = 0; i < exts.length; i++) {
+    const ext = exts[i];
+    const name = ext.name || ext.id;
+    setMsg('extBackupMsg', t('extsettings.backupAllProgress', { done: i + 1, total: exts.length, name }));
+    try {
+      await backupExtensionSettings(ext, null);
+      ok++;
+    } catch (e) {
+      errors.push(`${name}: ${nativeErrText(e)}`);
+    }
+  }
+  try { S.remote = await send('remote:get'); renderExtSettingsList(); } catch { /* ignore */ }
+  const failed = errors.length;
+  const summary = t('toast.extBackupAllDone', { ok, failed });
+  if (failed) {
+    setMsg('extBackupMsg', summary + ' ' + errors.join(' · '), 'err');
+    flash(summary, 'err');
+  } else {
+    setMsg('extBackupMsg', summary, 'ok');
+    flash(summary, 'ok');
+  }
+  await refreshNative(true).catch(() => {});
+  renderExtensions();
+  btn.disabled = false;
+});
+$('clearPendingBtn').addEventListener('click', async () => {
+  const btn = $('clearPendingBtn');
+  btn.disabled = true;
+  try {
+    await pendingClear();
+    flash(t('extsettings.pendingCleared'), 'ok');
+  } catch (e) {
+    flash(nativeErrText(e), 'err');
+  }
+  await refreshExtSettingsHelper().catch(() => {});
+  btn.disabled = false;
+});
 $('extSettingsExt').addEventListener('change', () => {
   const ext = (S.localExts || []).find((e) => e.id === $('extSettingsExt').value);
   if (ext) $('extSettingsName').value = ext.name;
@@ -863,6 +1222,40 @@ $('readingRefreshBtn').addEventListener('click', () => { refreshAfterChange().th
 
 $('settingsPushBtn').addEventListener('click', () => publishCollection('settings', 'col.privacySettings'));
 $('settingsRefreshBtn').addEventListener('click', () => refreshAfterChange().then(() => loadSettingsPreview()));
+$('profileReloadBtn').addEventListener('click', async () => {
+  await refreshNative(true);
+  await loadProfilePrefsPanel();
+});
+$('profileSaveBtn').addEventListener('click', async () => {
+  const btn = $('profileSaveBtn');
+  btn.disabled = true;
+  setMsg('profilePrefsMsg', t('settings.profileSaving'));
+  try {
+    const prefs = readProfilePrefsForm();
+    await prefsStage(prefs);
+    await send('settings:saveProfilePrefs', { prefs });
+    let syncErr = '';
+    try { await send('sync:markDirty', { collection: 'settings' }); }
+    catch (e) { syncErr = errText(e); }
+    try { S.remote = await send('remote:get'); S.status = await send('status'); } catch { /* ignore */ }
+    if (syncErr) {
+      const msg = t('settings.profileSavedSyncError', { error: syncErr });
+      setMsg('profilePrefsMsg', msg, 'err');
+      flash(msg, 'err');
+    } else {
+      setMsg('profilePrefsMsg', t('settings.profileSaved'), 'ok');
+      flash(t('settings.profileSaved'), 'ok');
+    }
+    await loadSettingsPreview().catch(() => {});
+  } catch (e) {
+    const msg = nativeErrText(e);
+    setMsg('profilePrefsMsg', msg, 'err');
+    flash(msg, 'err');
+    await refreshNative(true);
+    renderProfileHelperState();
+  }
+  btn.disabled = false;
+});
 
 $('versionCollection').addEventListener('change', () => loadVersions());
 $('versionsRefreshBtn').addEventListener('click', () => loadVersions());

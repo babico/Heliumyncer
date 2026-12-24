@@ -223,6 +223,7 @@ func (s *Server) routes() {
 	mux.HandleFunc("GET /ext/update.xml", s.handleUpdateXML)
 	mux.HandleFunc("GET /ext/helium-syncer.crx", s.handleCRX)
 	mux.HandleFunc("GET /ext/helium-syncer.zip", s.handleExtensionZip)
+	mux.HandleFunc("GET /ext/helper/{target}", s.handleHelperDownload)
 	mux.HandleFunc("GET /scripts/tweak.ps1", s.handleTweakPS1)
 	mux.HandleFunc("GET /scripts/tweak.sh", s.handleTweakSH)
 	mux.HandleFunc("GET /install", s.handleInstallPage)

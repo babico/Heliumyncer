@@ -12,10 +12,10 @@ This guide covers the extension dashboard and the main workflows after installat
   - **History:** search the decrypted archive from all devices; backfill local browser history.
   - **Open Tabs & Live:** other devices' open tabs and live tab mirror windows; open a tab or send the active tab to a device.
   - **Sessions:** save a snapshot of the current windows/tab groups, browse other devices' latest session, restore any session with one click.
-  - **Extensions:** installed extensions and enabled/disabled state per device; missing extensions get an **Install** button (opens Chrome Web Store).
-  - **Extension Settings:** upload/download encrypted settings bundles for other extensions (JSON/text).
+  - **Extensions:** installed extensions and enabled/disabled state per device; missing extensions get a primary **Install** button (opens the direct CRX install URL and the Chromium install prompt), a **Store page** fallback link, and **Bulk install all missing** (one tab each, capped at 10). With the native helper, each local extension has **Back up settings** and there is **Back up all extensions' settings**.
+  - **Extension Settings:** native helper status, pending applies on Helium exit, **Clear pending**, encrypted settings bundles (zip backups from the helper plus manual JSON/text bundles), **Restore to this device** for zip bundles, and download for all bundles.
   - **Reading List:** synced reading list entries and read state.
-  - **Settings:** synced browser privacy settings (`chrome.privacy`) and local preferences.
+  - **Settings:** synced browser privacy settings (`chrome.privacy`) and local preferences, plus the **Browser profile settings (native helper)** panel (homepage, startup, download folder) when the helper is installed.
   - **Versions:** manual and automatic encrypted snapshots per collection; list, restore, delete.
   - **Devices & PQ:** device list, revoke devices, hybrid post-quantum key pairing (X25519 + ML-KEM-768) for a new device.
   - **About:** version, update URL, known limitations.
@@ -48,9 +48,28 @@ Other devices see the mirrored window in a separate window that stays in sync (o
 - Other devices' latest sessions appear in the list; **Restore** opens them locally.
 - Use **Versions** for per-collection snapshots (bookmarks, settings, reading list, sessions) with manual save and automatic backups.
 
-### Extension settings
+### Installing missing extensions
 
-Because Chromium does not expose other extensions' storage, open **Extension Settings**, paste a settings JSON/text with a label, and upload it as an encrypted bundle. Other devices can preview/download the bundle.
+In **Extensions** → **Missing on this device**, click **Install** to open the direct Chrome Web Store CRX URL. With Helium's tweak flag (`extension-mime-request-handling@2`) Chromium shows the install prompt; if nothing happens, use the **Store page** link. **Bulk install all missing** opens one tab per missing extension (the first 10, with a hint) — one tab each. The missing list updates automatically when extensions are installed, enabled or removed.
+
+### Extension settings backup and restore (native helper)
+
+The tweak script installs the native messaging helper (`com.heliumyncer.helper`). When it is available, the Extension Settings section shows the helper version and any pending applies.
+
+- **Back up settings** (per local extension in **Extensions**) exports that extension's `Local Extension Settings` as a zip via the helper, encrypts it and uploads it as a bundle (`format:'zip'`, `helper:true`). **Back up all extensions' settings** repeats this for every local extension, showing progress and per-extension errors (for example, an extension with no stored settings yet).
+- In **Extension Settings** → **Synced settings bundles**, zip bundles (from the helper, or any bundle whose data starts with the zip signature) have **Restore to this device**. The bundle is uploaded to the helper's staging area and staged; it applies automatically when Helium exits. The UI shows: "Restore staged — it applies automatically when Helium closes; restart Helium to load restored settings." **Clear pending** removes queued restores/prefs.
+- **Without the native helper** the dashboard shows a hint (run the tweak script again to install it). Manual bundle upload/download (JSON/text with a label) keeps working exactly as before; the **Restore to this device** button for zip bundles is disabled until the helper is available.
+
+### Profile settings sync (native helper)
+
+In **Settings** → **Browser profile settings (native helper)**, when the helper is available you can edit:
+
+- Homepage URL and **Homepage is new tab**
+- **Show Home button**
+- **On startup** (restore last session / open specific pages / open new tab) and **Startup URLs** (one per line)
+- **Download folder** and **Ask where to save each file**
+
+**Reload** reads the current values back from the helper's `prefs.get`. **Save & sync** stages the values with the helper (applied when Helium exits) and pushes them in the encrypted `settings` collection as optional `profilePrefs`; other devices stage changed remote values through their own helper. When the helper is unavailable, the panel shows the hint "Run the tweak script again to install the native helper; then profile-level settings (homepage, startup, download folder) can be synced. chrome.privacy sync still works." — the existing `chrome.privacy` sync keeps working unchanged.
 
 ### Restoring from a version
 

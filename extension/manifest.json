@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Heliumyncer",
   "short_name": "Heliumyncer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Self-hosted, end-to-end encrypted sync for the Helium browser (post-quantum ready).",
   "minimum_chrome_version": "116",
   "permissions": [
@@ -19,7 +19,8 @@
     "privacy",
     "contentSettings",
     "contextMenus",
-    "notifications"
+    "notifications",
+    "nativeMessaging"
   ],
   "host_permissions": [
     "http://*/*",

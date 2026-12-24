@@ -39,6 +39,7 @@ docker compose logs helium-syncer        # prints the first invite code
 | `HELIUM_SYNCER_HISTORY_DAYS` | `--history-days` | `90` | History retention on the server |
 | `HELIUM_SYNCER_TLS_CERT` / `_KEY` | `--tls-cert/--tls-key` | — | Direct HTTPS |
 | `HELIUM_SYNCER_LOG_FILE` | `--log-file` | stderr | Log file |
+| `HELIUM_SYNCER_HELPERS_DIR` | — | `/helpers` (Docker) | Prebuilt native helper binaries served at `/ext/helper/{target}` |
 
 ## HTTPS (reverse proxy: Nginx Proxy Manager or Caddy)
 
@@ -102,6 +103,17 @@ SYNC_DOMAIN=heliumyncer.example.com PUBLIC_URL=https://heliumyncer.example.com \
 6. After the first sync the extension updates itself from the server (`/ext/update.xml`).
 
 > The tweak only adds `extension-mime-request-handling@2` to the `browser.enabled_labs_experiments` list in `Local State`; on first run it backs up the file as `Local State.helium-syncer.bak`.
+
+### Native helper (optional)
+
+After enabling the flag, the tweak scripts also try to install the optional native messaging host `com.heliumyncer.helper` (non-fatal if the download or registration fails, e.g. on older servers):
+
+- The binary is downloaded from `GET /ext/helper/<os>-<arch>` (`windows-amd64`, `windows-arm64`, `linux-amd64`, `linux-arm64`, `darwin-amd64`, `darwin-arm64`).
+- **Windows**: `%LOCALAPPDATA%\Heliumyncer\helper.exe` + `config.json` + manifest, registered under `HKCU:\Software\{Google\Chrome,Chromium,Helium}\NativeMessagingHosts\com.heliumyncer.helper`.
+- **macOS / Linux**: binary at `${XDG_DATA_HOME:-~/.local/share}/heliumyncer/helper` + `config.json` (`~/Library/Application Support/Heliumyncer/config.json` on macOS, next to the binary on Linux), with manifests in the candidate Chromium/Helium `NativeMessagingHosts` directories.
+- The manifest allows only the server's extension ID. The tweak skips this step with `HELIUM_SYNCER_NO_HELPER=1`; `-Undo` / `--undo` restores `Local State` only and leaves the helper installed.
+
+See [HELPER.md](HELPER.md) for the helper protocol, config/state layout and watcher behavior.
 
 ### Manual install (without the tweak)
 

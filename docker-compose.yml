@@ -19,7 +19,7 @@ services:
     build:
       context: .
       args:
-        VERSION: "0.1.0"
+        VERSION: "0.2.0"
     image: helium-syncer:local
     container_name: helium-syncer
     restart: unless-stopped
