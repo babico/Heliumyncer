@@ -1,0 +1,14 @@
+# build / runtime
+bin/
+data/
+*.exe
+*.log
+*.tar
+*.zip
+
+# node deps (vendored bundle extension/lib/pq.js and package-lock.json are committed)
+tools/pq-vendor/node_modules/
+
+# local scratch
+.DS_Store
+Thumbs.db

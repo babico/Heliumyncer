@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heliumyncer — Kurulum</title>
+<style>
+  :root { --bg:#0f1419; --panel:#161c24; --panel2:#1b2330; --text:#e6edf3; --muted:#9aa7b4; --border:#2b3645; --accent:#58a6ff; --green:#7ee787; --amber:#f2cc60; --code:#0b1016; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f5f7fa; --panel:#fff; --panel2:#eef2f6; --text:#1c2430; --muted:#5c6b7a; --border:#d5dde6; --accent:#0969da; --green:#17692d; --amber:#8a5a00; --code:#f0f4f8; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; line-height:1.5; }
+  .wrap { max-width: 940px; margin: 0 auto; padding: 36px 20px 60px; }
+  header { display:flex; align-items:center; gap:14px; margin-bottom: 8px; }
+  .logo { width:46px; height:46px; border-radius:12px; background: linear-gradient(135deg,#58a6ff,#7ee787); display:flex; align-items:center; justify-content:center; color:#0b1016; font-weight:900; font-size:24px; }
+  h1 { font-size: 1.7rem; margin: 0; letter-spacing:-.02em; }
+  .sub { color: var(--muted); margin: 4px 0 26px; }
+  .grid { display:grid; grid-template-columns: 1.2fr .8fr; gap: 18px; }
+  @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border:1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 18px; }
+  .card h2 { font-size: 1.05rem; margin: 0 0 12px; }
+  .step { display:flex; gap: 12px; margin-bottom: 18px; }
+  .num { flex:0 0 28px; height:28px; border-radius:50%; background: var(--panel2); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:.85rem; color: var(--accent); }
+  .step h3 { margin: 2px 0 5px; font-size: .96rem; }
+  .step p { margin: 0 0 8px; color: var(--muted); font-size: .88rem; }
+  .btn { display:inline-block; background: var(--accent); color:#fff; text-decoration:none; font-weight:700; padding: 10px 16px; border-radius: 9px; font-size: .9rem; margin: 4px 6px 4px 0; }
+  .btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--border); font-weight:600; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  code { background: var(--code); padding: 2px 6px; border-radius: 5px; font-size: .82rem; color: var(--text); }
+  pre { background: var(--code); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; overflow:auto; font-size: .78rem; margin: 8px 0; white-space: pre-wrap; word-break: break-all; }
+  .kv { display:grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: .85rem; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; word-break: break-all; }
+  .pill { display:inline-block; padding: 2px 8px; border-radius: 999px; font-size: .72rem; font-weight:700; background: var(--panel2); border:1px solid var(--border); color: var(--muted); }
+  .ok { color: var(--green); }
+  .warn { color: var(--amber); font-size: .84rem; }
+  .note { color: var(--muted); font-size: .82rem; }
+  ol { margin: 6px 0 0 18px; padding: 0; }
+  li { margin-bottom: 4px; font-size: .88rem; }
+  a { color: var(--accent); }
+  .foot { color: var(--muted); font-size: .78rem; margin-top: 26px; text-align:center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">H</div>
+    <div>
+      <h1>Heliumyncer</h1>
+      <div class="sub">Kendi sunucunda, uçtan uca şifreli Helium senkronizasyonu · Sunucu sürümü {{SERVER_VERSION}}</div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>Helium'a bağlan (3 adım)</h2>
+
+        <div class="step">
+          <div class="num">1</div>
+          <div>
+            <h3>Helium'u tamamen kapat</h3>
+            <p>Tüm Helium pencerelerini kapat (macOS'ta Cmd+Q). Aşağıdaki tweak yalnızca Helium kapalıyken <code>Local State</code> dosyasına dokunur ve yedek alır.</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="num">2</div>
+          <div>
+            <h3>Tweak'i çalıştır</h3>
+            <p><b>Windows (PowerShell):</b></p>
+            <pre>$env:HELIUM_SYNCER_SERVER='{{PUBLIC_URL}}'; irm '{{TWEAK_PS1_URL}}' | iex</pre>
+            <p><b>macOS / Linux:</b></p>
+            <pre>curl -fsSL '{{TWEAK_SH_URL}}' | sh -s -- --server '{{PUBLIC_URL}}'</pre>
+            <p class="note">Tweak, Helium'un <code>extension-mime-request-handling</code> flag'ini açar (kendi sunucundan eklenti kurulabilsin diye) ve bu sayfayı Helium'da açar. Geri almak için: <code>-Undo</code> / <code>--undo</code>.</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="num">3</div>
+          <div>
+            <h3>Eklentiyi kur ve hesabını aç</h3>
+            <p>Açılan sayfada <b>Eklentiyi Kur</b>'a bas, Helium'un <b>Add extension</b> onayını ver. Eklenti kurulunca Ayarlar sayfası açılır:</p>
+            <ol>
+              <li><b>Create account</b> → sunucu loglarındaki davet kodunu ve kendi güçlü şifreni gir.</li>
+              <li>Diğer bilgisayarlarda aynı sunucu adresiyle giriş yap.</li>
+            </ol>
+            <p><a class="btn" href="{{CRX_URL}}">Eklentiyi Kur (CRX)</a><a class="btn ghost" href="{{ZIP_URL}}">Unpacked ZIP indir</a></p>
+            <p class="note">Kurulum sonrası: <code>chrome-extension://{{EXT_ID}}/options.html</code></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Neler senkronize edilir?</h2>
+        <p class="note" style="margin-top:0">Bookmarks · Geçmiş · Açık sekmeler · Sekme gönderme · Canlı sekme aynası · Tab grupları · Oturumlar / snapshot · Eklenti listesi + durum · Eklenti kurulumu · Eklenti ayarları · Okuma listesi · Ayarlar · Sürüm / geri yükleme</p>
+        <p class="note"><b>E2EE:</b> Veriler cihazda AES-256-GCM ile şifrelenir; sunucu yalnızca ciphertext görür. Cihaz anahtarı paylaşımı <b>hybrid X25519 + ML-KEM-768</b> (post-quantum ready) zarfıyla yapılır.</p>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>Sunucu bilgisi</h2>
+        <dl class="kv">
+          <dt>Sunucu adresi</dt><dd><code>{{PUBLIC_URL}}</code></dd>
+          <dt>Eklenti ID</dt><dd><code>{{EXT_ID}}</code></dd>
+          <dt>Eklenti sürümü</dt><dd><code>{{EXT_VERSION}}</code></dd>
+          <dt>Otomatik güncelleme</dt><dd><a href="{{UPDATE_URL}}"><code>/ext/update.xml</code></a></dd>
+          <dt>Durum</dt><dd><span class="ok">● çalışıyor</span></dd>
+        </dl>
+        <p class="warn">Davet kodu sunucu loglarındadır: <code>docker logs helium-syncer</code> veya <code>helium-syncer invite</code>.</p>
+      </div>
+
+      <div class="card">
+        <h2>Hızlı notlar</h2>
+        <ul style="padding-left:18px;margin:0;color:var(--muted);font-size:.86rem">
+          <li>Eklenti kurulduktan sonra kendini bu sunucudan günceller (<code>/ext/update.xml</code>).</li>
+          <li>Veri dizinini yedekle: <code>helium-syncer.db</code> + <code>extension-key.pem</code>.</li>
+          <li>HTTPS için Caddy/nginx arkasına koy veya <code>--tls-cert/--tls-key</code> kullan.</li>
+          <li>LAN dışına açarken HTTPS kullan; token'lar düz HTTP'de ele geçirilebilir.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">Heliumyncer · self-hosted · Go + GORM/SQLite · E2EE post-quantum ready</div>
+</div>
+</body>
+</html>

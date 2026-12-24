@@ -1,0 +1,4 @@
+{$SYNC_DOMAIN:sync.example.com} {
+	encode zstd gzip
+	reverse_proxy helium-syncer:8080
+}

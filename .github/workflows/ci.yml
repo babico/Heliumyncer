@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Go vet & tests
+        run: |
+          go vet ./...
+          go test ./...
+          go build ./...
+      - name: Extension crypto + bookmark tests
+        run: |
+          node extension/tests/crypto.test.mjs
+          node extension/tests/bookmarks.test.mjs
+      - name: Go <-> JS post-quantum envelope compatibility
+        run: node extension/tests/pq-crosscheck.mjs

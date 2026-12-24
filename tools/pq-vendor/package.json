@@ -1,0 +1,1 @@
+{"name":"pq-vendor","private":true,"type":"module","dependencies":{"@noble/curves":"^2.5.2","@noble/post-quantum":"^0.8.1","esbuild":"^0.28.2"}}

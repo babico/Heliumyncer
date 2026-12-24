@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heliumyncer</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<div id="app" class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">H</div>
+      <div>
+        <div class="title">Heliumyncer</div>
+        <div class="sub" id="headerSub">yükleniyor…</div>
+      </div>
+    </div>
+    <span class="dot" id="statusDot" title="durum"></span>
+  </header>
+
+  <div id="msg" class="msg hidden"></div>
+
+  <section id="disconnected" class="hidden">
+    <p class="muted">Henüz bir Heliumyncer sunucusuna bağlı değilsin.</p>
+    <button class="btn primary block" id="openOptionsBtn">Bağlan / Ayarları Aç</button>
+  </section>
+
+  <div id="connected" class="hidden">
+    <section class="card status-card">
+      <div class="row between">
+        <div>
+          <div class="label">Durum</div>
+          <div class="value" id="syncState">—</div>
+        </div>
+        <div class="right">
+          <div class="label">Son senkron</div>
+          <div class="value small" id="lastSync">—</div>
+        </div>
+      </div>
+      <div class="error hidden" id="lastError"></div>
+      <div class="actions">
+        <button class="btn primary" id="syncNowBtn">Şimdi Senkronize Et</button>
+        <button class="btn ghost" id="pauseBtn">Duraklat</button>
+        <button class="btn ghost" id="optionsBtn">Ayarlar</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row between">
+        <div class="section-title">Canlı sekme aynası</div>
+        <label class="switch"><input type="checkbox" id="liveToggle"><span></span></label>
+      </div>
+      <div class="hint">Açıkken bu pencerenin sekmeleri diğer cihazlarda gerçek zamanlı aynalanır.</div>
+      <select id="liveMode" class="select">
+        <option value="all">Tüm sekmeler</option>
+        <option value="pinned_grouped">Sadece sabitlenmiş + gruplu sekmeler</option>
+      </select>
+    </section>
+
+    <section class="card">
+      <div class="section-title">Sekme gönder</div>
+      <div class="hint">Aktif sekmeyi diğer cihazda aç.</div>
+      <div id="deviceList" class="device-list"></div>
+    </section>
+
+    <section class="card">
+      <div class="row between">
+        <div class="section-title">Diğer cihazların sekmeleri</div>
+        <button class="link" id="openTabsRefresh">Yenile</button>
+      </div>
+      <div id="remoteTabs" class="remote-tabs"></div>
+    </section>
+
+    <footer class="foot">
+      <button class="link" id="optionsBtn2">Tüm ayarlar</button>
+      <span class="sep">·</span>
+      <button class="link" id="historyBtn">Geçmiş araması</button>
+    </footer>
+  </div>
+</div>
+<script src="popup.js" type="module"></script>
+</body>
+</html>

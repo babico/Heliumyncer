@@ -1,0 +1,54 @@
+# Heliumyncer behind Caddy with automatic HTTPS (public domain).
+#
+# 1. Point sync.example.com at this host (ports 80/443 reachable).
+# 2. Replace sync.example.com in .env / environment and in Caddyfile.
+# 3. docker compose -f deploy/docker-compose.caddy.yml up -d --build
+# 4. docker compose -f deploy/docker-compose.caddy.yml logs helium-syncer  → first invite code
+#
+# Required env: PUBLIC_URL=https://sync.example.com
+# Data lives in ../data on the host (bind mount), not in a Docker named volume.
+services:
+  helium-syncer:
+    build:
+      context: ..
+      args:
+        VERSION: "0.1.0"
+    image: helium-syncer:local
+    container_name: helium-syncer
+    restart: unless-stopped
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      HELIUM_SYNCER_ADDR: ":8080"
+      HELIUM_SYNCER_DATA: "/data"
+      HELIUM_SYNCER_PUBLIC_URL: "${PUBLIC_URL:?PUBLIC_URL=https://sync.example.com required}"
+      HELIUM_SYNCER_TRUST_PROXY: "true"
+      HELIUM_SYNCER_INSECURE_HTTP: "false"
+      HELIUM_SYNCER_REGISTRATION: "${REGISTRATION:-invite}"
+      HELIUM_SYNCER_QUOTA_MB: "${QUOTA_MB:-1024}"
+      HELIUM_SYNCER_HISTORY_DAYS: "${HISTORY_DAYS:-90}"
+    volumes:
+      - ../data:/data
+    networks: [web]
+
+  caddy:
+    image: caddy:2
+    container_name: helium-syncer-caddy
+    restart: unless-stopped
+    depends_on: [helium-syncer]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SYNC_DOMAIN: "${SYNC_DOMAIN:-sync.example.com}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [web]
+
+networks:
+  web:
+
+volumes:
+  caddy-data:
+  caddy-config:

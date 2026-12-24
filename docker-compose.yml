@@ -1,0 +1,42 @@
+# Heliumyncer — LAN / homelab compose file.
+#
+# Data is stored in a host folder (bind mount), NOT a Docker named volume:
+#   ./data  ->  /data   (helium-syncer.db + extension-key.pem)
+#
+# Defaults are for a trusted LAN (plain HTTP, invite-only registration):
+#   PUBLIC_URL=http://192.168.1.10:8799 docker compose up -d --build
+#
+# Behind an HTTPS reverse proxy (Nginx Proxy Manager / Caddy / nginx):
+#   PUBLIC_URL=https://heliumyncer.example.com
+#   INSECURE_HTTP=false
+#   TRUST_PROXY=true
+#   and forward to this container on port 8080 (by container name
+#   helium-syncer:8080 on a shared Docker network, or the published host port 8799).
+#
+# For a public domain with Caddy in the same compose project, see deploy/docker-compose.caddy.yml.
+services:
+  helium-syncer:
+    build:
+      context: .
+      args:
+        VERSION: "0.1.0"
+    image: helium-syncer:local
+    container_name: helium-syncer
+    restart: unless-stopped
+    # The image runs as distroless "nonroot" (65532) by default; for a bind
+    # mount owned by your desktop user we run as the host UID/GID instead.
+    # On Linux, if your user is not 1000:1000: UID=$(id -u) GID=$(id -g) docker compose up -d
+    user: "${UID:-1000}:${GID:-1000}"
+    ports:
+      - "${PORT:-8799}:8080"
+    environment:
+      HELIUM_SYNCER_ADDR: ":8080"
+      HELIUM_SYNCER_DATA: "/data"
+      HELIUM_SYNCER_PUBLIC_URL: "${PUBLIC_URL:-http://localhost:8799}"
+      HELIUM_SYNCER_INSECURE_HTTP: "${INSECURE_HTTP:-true}"
+      HELIUM_SYNCER_TRUST_PROXY: "${TRUST_PROXY:-false}"
+      HELIUM_SYNCER_REGISTRATION: "${REGISTRATION:-invite}"
+      HELIUM_SYNCER_QUOTA_MB: "${QUOTA_MB:-1024}"
+      HELIUM_SYNCER_HISTORY_DAYS: "${HISTORY_DAYS:-90}"
+    volumes:
+      - ./data:/data

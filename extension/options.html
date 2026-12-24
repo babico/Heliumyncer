@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heliumyncer — Ayarlar</title>
+<link rel="stylesheet" href="options.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">H</div>
+      <div>
+        <div class="brand-title">Heliumyncer</div>
+        <div class="brand-sub" id="sidebarSub">v0.1.0</div>
+      </div>
+    </div>
+    <nav id="nav">
+      <button class="nav-item" data-section="overview">Genel</button>
+      <button class="nav-item" data-section="connect">Bağlantı &amp; Hesap</button>
+      <div class="nav-sep">Senkronizasyon</div>
+      <button class="nav-item" data-section="sync">Kapsam &amp; Tercihler</button>
+      <button class="nav-item" data-section="history">Geçmiş</button>
+      <button class="nav-item" data-section="tabs">Açık Sekmeler &amp; Canlı</button>
+      <button class="nav-item" data-section="sessions">Oturumlar</button>
+      <button class="nav-item" data-section="extensions">Eklentiler</button>
+      <button class="nav-item" data-section="extsettings">Eklenti Ayarları</button>
+      <button class="nav-item" data-section="reading">Okuma Listesi</button>
+      <button class="nav-item" data-section="settings">Ayarlar</button>
+      <button class="nav-item" data-section="versions">Sürümler</button>
+      <div class="nav-sep">Güvenlik</div>
+      <button class="nav-item" data-section="devices">Cihazlar &amp; PQ</button>
+      <button class="nav-item" data-section="about">Hakkında</button>
+    </nav>
+    <div class="sidebar-foot">
+      <span id="sidebarStatus" class="pill">bağlı değil</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div id="msg" class="msg hidden"></div>
+
+    <!-- CONNECT -->
+    <section class="section" id="section-connect">
+      <h1>Bağlantı &amp; Hesap</h1>
+      <p class="lead">Heliumyncer kendi sunucunda çalışır. Şifren cihazdan çıkmaz: veriler AES-256-GCM ile şifrelenir, sunucu yalnızca ciphertext görür.</p>
+
+      <div id="accountBox" class="card hidden">
+        <h2>Bağlı hesap</h2>
+        <dl class="kv">
+          <dt>Sunucu</dt><dd id="accServer">—</dd>
+          <dt>Kullanıcı</dt><dd id="accUser">—</dd>
+          <dt>Cihaz</dt><dd id="accDevice">—</dd>
+          <dt>Cihaz ID</dt><dd><code id="accDeviceId">—</code></dd>
+        </dl>
+        <div class="row wrap">
+          <button class="btn" id="accSyncBtn">Şimdi Senkronize Et</button>
+          <button class="btn" id="accPauseBtn">Duraklat</button>
+          <button class="btn danger" id="logoutBtn">Çıkış Yap</button>
+        </div>
+        <details class="details">
+          <summary>Şifre değiştir</summary>
+          <div class="row wrap">
+            <input type="password" id="newPassword" placeholder="Yeni şifre (en az 8 karakter)" autocomplete="new-password">
+            <button class="btn" id="changePasswordBtn">Şifreyi Değiştir</button>
+          </div>
+          <p class="hint">Şifre değişince veriler aynı kalır; yalnızca anahtar paketi yeni şifreyle sarılır ve diğer cihazların oturumu kapanır.</p>
+        </details>
+      </div>
+
+      <div id="connectBox" class="card">
+        <h2>Sunucuya bağlan</h2>
+        <div class="field">
+          <label for="serverUrl">Sunucu adresi</label>
+          <input type="url" id="serverUrl" placeholder="http://192.168.1.10:8799" autocomplete="off">
+        </div>
+        <div class="row wrap">
+          <button class="btn" id="checkServerBtn">Sunucuyu Kontrol Et</button>
+          <span id="serverInfoBox" class="hint"></span>
+        </div>
+        <div class="auth-tabs">
+          <button class="auth-tab active" data-auth="login">Giriş Yap</button>
+          <button class="auth-tab" data-auth="register">Hesap Oluştur</button>
+        </div>
+        <div id="authLogin">
+          <div class="grid2">
+            <div class="field"><label for="loginUser">Kullanıcı adı</label><input type="text" id="loginUser" autocomplete="username" placeholder="kullanici"></div>
+            <div class="field"><label for="loginPass">Şifre</label><input type="password" id="loginPass" autocomplete="current-password" placeholder="••••••••"></div>
+            <div class="field"><label for="loginDevice">Cihaz adı</label><input type="text" id="loginDevice" placeholder="Ev PC"></div>
+          </div>
+          <button class="btn primary" id="loginBtn">Giriş Yap</button>
+        </div>
+        <div id="authRegister" class="hidden">
+          <div class="grid2">
+            <div class="field"><label for="regUser">Kullanıcı adı</label><input type="text" id="regUser" autocomplete="username" placeholder="kullanici"></div>
+            <div class="field"><label for="regPass">Şifre</label><input type="password" id="regPass" autocomplete="new-password" placeholder="en az 8 karakter"></div>
+            <div class="field"><label for="regInvite">Davet kodu</label><input type="text" id="regInvite" placeholder="XXXX-XXXX-XXXX" autocomplete="off"></div>
+            <div class="field"><label for="regDevice">Cihaz adı</label><input type="text" id="regDevice" placeholder="Ev PC"></div>
+          </div>
+          <p class="hint">Davet kodu sunucu loglarındadır: <code>docker logs helium-syncer</code> veya <code>helium-syncer invite</code>.</p>
+          <button class="btn primary" id="registerBtn">Hesap Oluştur</button>
+        </div>
+        <div id="authMsg" class="note"></div>
+      </div>
+    </section>
+
+    <!-- OVERVIEW -->
+    <section class="section hidden" id="section-overview">
+      <h1>Genel</h1>
+      <p class="lead">Senkronizasyon durumu ve özet.</p>
+      <div class="stats" id="overviewStats"></div>
+      <div class="card">
+        <div class="row wrap">
+          <button class="btn primary" id="ovSyncBtn">Şimdi Senkronize Et</button>
+          <button class="btn" id="ovPauseBtn">Duraklat</button>
+          <button class="btn" id="ovRefreshBtn">Yenile</button>
+        </div>
+        <div id="overviewError" class="note err hidden"></div>
+        <div id="overviewErrors" class="note"></div>
+      </div>
+      <div class="card">
+        <h2>Hızlı erişim</h2>
+        <div class="row wrap">
+          <button class="btn" data-goto="history">Geçmiş araması</button>
+          <button class="btn" data-goto="tabs">Açık sekmeler</button>
+          <button class="btn" data-goto="extensions">Eksik eklentiler</button>
+          <button class="btn" data-goto="versions">Sürümler</button>
+          <button class="btn" data-goto="devices">Cihazlar &amp; PQ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SYNC / PREFS -->
+    <section class="section hidden" id="section-sync">
+      <h1>Kapsam &amp; Tercihler</h1>
+      <p class="lead">Hangi verilerin senkronize edileceğini seç. Kapatılan koleksiyonlar yerel olarak değişmez.</p>
+      <div class="card">
+        <div id="prefsList" class="prefs"></div>
+        <div class="field" style="max-width:420px;margin-top:10px">
+          <label for="prefLiveMode">Canlı sekme modu</label>
+          <select id="prefLiveMode">
+            <option value="all">Tüm sekmeler</option>
+            <option value="pinned_grouped">Sadece sabitlenmiş + gruplu sekmeler</option>
+          </select>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Şimdi yayınla</h2>
+        <p class="hint">Bir koleksiyonun güncel halini hemen sunucuya gönder.</p>
+        <div class="row wrap" id="publishButtons"></div>
+      </div>
+    </section>
+
+    <!-- HISTORY -->
+    <section class="section hidden" id="section-history">
+      <h1>Geçmiş</h1>
+      <p class="lead">Tüm cihazların gezinti geçmişi şifreli kayıtlardan çıkarılır ve burada aranır. Yeni ziyaretler otomatik yüklenir; mevcut geçmişi elle de yükleyebilirsin.</p>
+      <div class="card">
+        <div class="row wrap">
+          <input type="text" id="historyQuery" placeholder="Başlık veya URL ara…" style="flex:1;min-width:220px">
+          <select id="historyDevice" style="max-width:220px"><option value="">Tüm cihazlar</option></select>
+          <button class="btn primary" id="historySearchBtn">Ara</button>
+        </div>
+        <div class="row wrap" style="margin-top:8px">
+          <button class="btn" id="historyBackfill7">Son 7 günü yükle</button>
+          <button class="btn" id="historyBackfill90">Son 90 günü yükle</button>
+          <span id="historySummary" class="hint"></span>
+        </div>
+      </div>
+      <div class="card">
+        <div id="historyResults" class="table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- TABS & LIVE -->
+    <section class="section hidden" id="section-tabs">
+      <h1>Açık Sekmeler &amp; Canlı Sekme Aynası</h1>
+      <p class="lead">Diğer cihazların açık sekmeleri (periyodik anlık görüntü) ve canlı sekme aynası (gerçek zamanlı pencere aynalama).</p>
+      <div class="card">
+        <div class="row wrap">
+          <button class="btn" id="publishOpenTabsBtn">Açık sekmeleri şimdi yayınla</button>
+          <button class="btn" id="publishLiveTabsBtn">Canlı sekmeleri şimdi yayınla</button>
+          <button class="btn danger" id="closeMirrorsBtn">Ayna pencerelerini kapat</button>
+        </div>
+        <p class="hint">Canlı ayna, bu cihazın odaklı penceresini diğer cihazlarda ayrı bir pencerede yansıtır. Ayna pencereleri yayınlanmaz (döngü oluşmaz).</p>
+      </div>
+      <div class="card"><h2>Diğer cihazların açık sekmeleri</h2><div id="openTabsContainer"></div></div>
+      <div class="card"><h2>Canlı sekmeler</h2><div id="liveTabsContainer"></div></div>
+    </section>
+
+    <!-- SESSIONS -->
+    <section class="section hidden" id="section-sessions">
+      <h1>Oturumlar &amp; Snapshot</h1>
+      <p class="lead">Açık pencerelerin/tab gruplarının anlık görüntüsü. Diğer cihazın son oturumunu geri yükle veya kayıtlı oturum sürümlerini yönet.</p>
+      <div class="card">
+        <h2>Bu cihazın oturumunu kaydet</h2>
+        <div class="row wrap">
+          <input type="text" id="sessionLabel" placeholder="Oturum adı (ör. Akşam çalışması)" style="flex:1;min-width:220px">
+          <button class="btn primary" id="saveSessionVersionBtn">Oturumu Kaydet</button>
+        </div>
+      </div>
+      <div class="card"><h2>Diğer cihazların güncel oturumları</h2><div id="sessionsCurrentContainer"></div></div>
+      <div class="card">
+        <div class="row between">
+          <h2>Kayıtlı oturum sürümleri</h2>
+          <button class="link" id="refreshSessionVersions">Yenile</button>
+        </div>
+        <div id="sessionVersionsContainer"></div>
+      </div>
+    </section>
+
+    <!-- EXTENSIONS -->
+    <section class="section hidden" id="section-extensions">
+      <h1>Eklentiler</h1>
+      <p class="lead">Eklenti listesi ve açık/kapalı durumu cihazlar arasında senkronize edilir. Bu cihazda eksik olan eklentiler tek tıkla mağaza sayfasından kurulabilir.</p>
+      <div class="card"><h2>Bu cihazda eksik (diğer cihazlarda kurulu)</h2><div id="missingExtensionsContainer"></div></div>
+      <div class="card">
+        <div class="row between"><h2>Bu cihazdaki eklentiler</h2><button class="link" id="refreshLocalExtBtn">Yenile</button></div>
+        <div id="localExtensionsContainer"></div>
+      </div>
+      <div class="card"><h2>Diğer cihazlardaki eklentiler</h2><div id="remoteExtensionsContainer"></div></div>
+    </section>
+
+    <!-- EXTENSION SETTINGS -->
+    <section class="section hidden" id="section-extsettings">
+      <h1>Eklenti Ayarları</h1>
+      <p class="lead">Tarayıcı, diğer eklentilerin iç depolamasını doğrudan okumaya izin vermez. Heliumyncer kendi ayarlarını otomatik taşır; diğer eklentiler için JSON/metin ayar paketlerini şifreli olarak yükleyip diğer cihazlara taşıyabilirsin. Paketler uçtan uca şifrelenir ve sürümlerde saklanabilir.</p>
+      <div class="card">
+        <h2>Eklenti ayar paketi yükle</h2>
+        <div class="grid2">
+          <div class="field"><label for="extSettingsExt">Eklenti</label><select id="extSettingsExt"></select></div>
+          <div class="field"><label for="extSettingsLabel">Etiket</label><input type="text" id="extSettingsLabel" placeholder="ör. uBO ayarları"></div>
+        </div>
+        <div class="field"><label for="extSettingsName">Eklenti adı (görünen)</label><input type="text" id="extSettingsName" placeholder="Eklenti adı"></div>
+        <div class="field"><label for="extSettingsFile">Dosya seç (.json, .txt, .js, .css…)</label><input type="file" id="extSettingsFile"></div>
+        <div class="field"><label for="extSettingsText">veya içeriği yapıştır</label><textarea id="extSettingsText" rows="5" placeholder='{"settings": ...}'></textarea></div>
+        <div class="row wrap"><button class="btn primary" id="extSettingsUploadBtn">Şifreli Ayar Paketi Yükle</button><span id="extSettingsMsg" class="hint"></span></div>
+      </div>
+      <div class="card"><h2>Senkronize ayar paketleri</h2><div id="extSettingsList"></div></div>
+    </section>
+
+    <!-- READING LIST -->
+    <section class="section hidden" id="section-reading">
+      <h1>Okuma Listesi</h1>
+      <p class="lead">Chromium'un Okuma Listesi (chrome.readingList) girişleri iki yönlü senkronize edilir.</p>
+      <div class="card">
+        <div id="readingStatus" class="hint"></div>
+        <div class="row wrap" style="margin-top:8px">
+          <button class="btn" id="readingSyncNowBtn">Okuma listesini şimdi yayınla</button>
+          <button class="btn" id="readingRefreshBtn">Yenile</button>
+        </div>
+      </div>
+      <div class="grid2cards">
+        <div class="card"><h2>Bu cihaz</h2><div id="readingLocal"></div></div>
+        <div class="card"><h2>Diğer cihazlar (son senkron)</h2><div id="readingRemote"></div></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="section hidden" id="section-settings">
+      <h1>Ayarlar</h1>
+      <p class="lead">Eklentinin erişebildiği tarayıcı gizlilik ayarları (chrome.privacy) ve Heliumyncer tercihleri senkronize edilir. Tarayıcının tüm iç Preferences dosyası eklenti API'siyle erişilebilir değildir; tema/ana sayfa gibi ayarlar kapsam dışıdır.</p>
+      <div class="card">
+        <div class="row wrap">
+          <button class="btn primary" id="settingsPushBtn">Gizlilik ayarlarını şimdi yayınla</button>
+          <button class="btn" id="settingsRefreshBtn">Yenile</button>
+        </div>
+        <div id="settingsRemoteInfo" class="hint"></div>
+      </div>
+      <div class="card"><h2>Bu cihazdaki desteklenen gizlilik ayarları</h2><div id="settingsLocalTable" class="table-wrap"></div></div>
+    </section>
+
+    <!-- VERSIONS -->
+    <section class="section hidden" id="section-versions">
+      <h1>Sürümler &amp; Geri Yükleme</h1>
+      <p class="lead">Bookmarks, ayarlar, okuma listesi, oturumlar, eklenti listesi/ayarları gibi koleksiyonların şifreli anlık görüntüleri. Bir sürümü geri yükleyince yerel veri değişir ve sunucuya yeni değişiklik olarak yazılır.</p>
+      <div class="card">
+        <div class="grid3">
+          <div class="field"><label for="versionCollection">Koleksiyon</label><select id="versionCollection">
+            <option value="bookmarks">Bookmarks</option>
+            <option value="settings">Ayarlar</option>
+            <option value="reading_list">Okuma listesi</option>
+            <option value="sessions">Oturumlar</option>
+            <option value="extension_settings">Eklenti ayarları</option>
+            <option value="extensions">Eklentiler</option>
+            <option value="tab_groups">Tab grupları</option>
+            <option value="open_tabs">Açık sekmeler</option>
+            <option value="history">Geçmiş</option>
+          </select></div>
+          <div class="field"><label for="versionLabel">Etiket</label><input type="text" id="versionLabel" placeholder="ör. Temizlik öncesi"></div>
+          <div class="field"><label>&nbsp;</label><button class="btn primary" id="versionSaveBtn">Sürüm Kaydet</button></div>
+        </div>
+        <div class="row between" style="margin-top:6px"><span id="versionMsg" class="hint"></span><button class="link" id="versionsRefreshBtn">Yenile</button></div>
+      </div>
+      <div class="card"><div id="versionsList"></div></div>
+    </section>
+
+    <!-- DEVICES & PQ -->
+    <section class="section hidden" id="section-devices">
+      <h1>Cihazlar &amp; Post-Quantum Eşleştirme</h1>
+      <p class="lead">Hesabına bağlı cihazlar. Her cihazın X25519 + ML-KEM-768 (hybrid, post-quantum ready) kimlik anahtarları vardır. "PQ Eşleştir" ile bu cihazın hesap anahtarını (ADK) hedef cihazın hybrid açık anahtarlarına sarar; hedef cihaz zarfları açıp ADK eşleşmesini doğrular.</p>
+      <div class="card"><div id="devicesContainer"></div></div>
+      <div class="card">
+        <h2>Bu cihazın PQ parmak izi</h2>
+        <div id="ownPqInfo" class="hint"></div>
+      </div>
+    </section>
+
+    <!-- ABOUT -->
+    <section class="section hidden" id="section-about">
+      <h1>Hakkında</h1>
+      <div class="card">
+        <h2>Heliumyncer</h2>
+        <dl class="kv">
+          <dt>Eklenti sürümü</dt><dd id="aboutExtVer">—</dd>
+          <dt>Eklenti ID</dt><dd><code id="aboutExtId">—</code></dd>
+          <dt>Sunucu sürümü</dt><dd id="aboutServerVer">—</dd>
+          <dt>Protokol</dt><dd id="aboutProtocol">—</dd>
+          <dt>Post-Quantum</dt><dd id="aboutPQ">—</dd>
+          <dt>Güncelleme adresi</dt><dd id="aboutUpdateUrl">—</dd>
+        </dl>
+      </div>
+      <div class="card">
+        <h2>Güvenlik modeli</h2>
+        <ul class="list">
+          <li>Şifre → PBKDF2-SHA256 (600.000 tur, hesap başına rastgele salt) → HKDF ile kimlik doğrulama ve şifre-sarma anahtarları.</li>
+          <li>Her hesapta rastgele 32 baytlık <b>Account Data Key (ADK)</b>; tüm koleksiyon verileri ADK'dan türetilen AES-256-GCM anahtarlarıyla cihazda şifrelenir.</li>
+          <li>Sunucu ADK'yi, şifreyi veya düz veriyi görmez; yalnızca şifreli kayıtları, ciphertext anlık görüntüleri ve opak zarfları saklar.</li>
+          <li>Cihaz eşleştirme zarfları <b>hybrid X25519 + ML-KEM-768</b> ortak sırrı + AES-256-GCM kullanır (post-quantum ready).</li>
+          <li>Simetrik AES-256-GCM, "store-now-decrypt-later" saldırılarına karşı post-quantum güvenli kabul edilir.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Kapsam notları</h2>
+        <ul class="list">
+          <li>Parola/autofill ve çerezler Chromium eklenti API'lerinde yoktur; kapsam dışıdır.</li>
+          <li>Geçmiş: diğer cihazların ziyaretleri arşivde gerçek zaman damgasıyla görünür; tarayıcının kendi geçmişine yalnızca son 7 gün eklenebilir (API "şimdi ziyaret edilmiş" gibi kaydeder).</li>
+          <li>Eklenti ayarları: kendi ayarlarımız otomatik; diğer eklentiler için şifreli ayar paketi yükleme/indirme (tarayıcı diğer eklentilerin deposunu okumaya izin vermez).</li>
+          <li>Ayarlar: chrome.privacy ile erişilebilen desteklenen ayarlar + Heliumyncer tercihleri.</li>
+          <li>Eklenti kurulumu: eksik eklentiler için Chrome Web Store sayfası tek tıkla açılır.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="options.js" type="module"></script>
+</body>
+</html>
