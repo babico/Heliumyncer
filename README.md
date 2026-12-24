@@ -26,7 +26,8 @@ Go sunucu (GORM + SQLite) + Manifest V3 tarayıcı eklentisi + Helium tweak scri
 | **Ayarlar** | ✅ | `chrome.privacy` ile erişilebilen desteklenen tarayıcı gizlilik ayarları (network/services/websites) + Heliumyncer tercihleri. Tema/ana sayfa gibi iç `Preferences` alanları eklenti API'siyle erişilemediği için kapsam dışıdır. |
 | **Sürüm / geri yükleme** | ✅ | Her koleksiyon için şifreli snapshot'lar: manuel sürüm kaydetme, otomatik yedekler (10 dk'da bir değişiklik varsa, koleksiyon başına son 30), listeleme, geri yükleme ve silme. |
 | **E2EE — post-quantum ready** | ✅ | Veriler cihazda AES-256-GCM ile şifrelenir (ADK tabanlı). Cihaz anahtarı paylaşımı **hybrid X25519 + ML-KEM-768** + AES-256-GCM zarflarıyla yapılır. Sunucu yalnızca ciphertext görür. |
-| **Go ile sıfırdan** | ✅ | Sunucu tamamen Go (`net/http`, `crypto/*`, GORM). |
+| **Go ile sıfırdan** | ✅ | Sunucu tamamen Go (`net/http`, `crypto/*`). |
+| **ORM (GORM + SQLite)** | ✅ | Tüm veritabanı erişimi **GORM** (`gorm.io/gorm`) üzerinden: 8 model (`User`, `Invite`, `Token`, `Device`, `Entry`, `Snapshot`, `InboxItem`, `Envelope`), `AutoMigrate` ile otomatik şema, saf-Go SQLite sürücüsü (`github.com/glebarez/sqlite`, CGO yok), WAL + tek bağlantı. Ayrıntı: [Veritabanı & ORM](#veritabanı--orm-gorm). |
 | **Docker** | ✅ | Çok aşamalı `Dockerfile` (Go build → distroless nonroot), `docker-compose.yml`, **host bind mount (`./data:/data`)** — named volume kullanılmaz. |
 | **Sunucunun kendi eklentisi** | ✅ | Eklenti sunucuya gömülüdür; `/ext/helium-syncer.crx` (CRX3, RSA imzalı) + `/ext/helium-syncer.zip` + `/scripts/tweak.ps1` + `/scripts/tweak.sh` + `/install` sayfası. |
 | **Helium tweak + install page** | ✅ | Tweak scripti Helium kapalıyken `Local State`'e `extension-mime-request-handling@2` flag'ini ekler (yedek alır, geri alınabilir) ve `/install` sayfasını açar. |
@@ -160,6 +161,28 @@ sync.example.com {
 ```
 
 Compose ortamı: `PUBLIC_URL=https://sync.example.com`, `INSECURE_HTTP=false`, `TRUST_PROXY=true`.
+
+---
+
+## Veritabanı & ORM (GORM)
+
+Sunucu tüm veritabanı erişimini **GORM** (`gorm.io/gorm`) ile yapar. Sürücü saf-Go SQLite'tır (`github.com/glebarez/sqlite`): CGO gerektirmez, dolayısıyla distroless statik imajla sorunsuz çalışır. Şema, `internal/server/models.go` içindeki `OpenDB()` fonksiyonunda `AutoMigrate` ile açılışta otomatik oluşturulur/güncellenir.
+
+| Model | Tablo | Ne tutar? |
+|---|---|---|
+| `User` | `users` | kullanıcı adı, PBKDF2 salt, `SHA-256(authKey)` doğrulayıcı, `pwWrap` (şifreyle sarılı ADK), kota ve geçmiş ayarları, kullanım |
+| `Invite` | `invites` | davet kodu hash'i, kalan kullanım hakkı, son kullanma tarihi |
+| `Token` | `tokens` | bearer token'ın SHA-256 hash'i, bağlı kullanıcı/cihaz, son görülme |
+| `Device` | `devices` | cihaz adı/platformu, X25519 ve ML-KEM-768 açık anahtarları |
+| `Entry` | `entries` | şifreli senkron kayıtları: artan `seq` birincil anahtarı, koleksiyon, cihaz, `base64(nonce \|\| ciphertext+tag)`, boyut |
+| `Snapshot` | `snapshots` | şifreli sürüm/geri yükleme noktaları: koleksiyon, etiket, veri, boyut |
+| `InboxItem` | `inbox_items` | cihaza yönelik şifreli mesajlar (`send_tab`), TTL |
+| `Envelope` | `envelopes` | hybrid PQ anahtar zarfları: X25519 ephemeral açık anahtar, ML-KEM-768 ciphertext, nonce, sarılı ADK |
+
+- **Bağlantı:** tek bağlantı (`MaxOpenConns(1)`), `PRAGMA journal_mode=WAL`, `PRAGMA busy_timeout=5000`, `PRAGMA foreign_keys=ON` — eşzamanlı HTTP handler'larında `SQLITE_BUSY` oluşmaması için.
+- **Dosya:** `./data/helium-syncer.db` (host bind mount, `./data:/data`). WAL modu nedeniyle yanında `helium-syncer.db-wal` ve `helium-syncer.db-shm` dosyaları da bulunur.
+- **Yedek:** container'ı durdurup (`docker compose stop helium-syncer`) `data/` klasörünün tamamını kopyalayın; en azından `.db`, `-wal`, `-shm` üçlüsünü birlikte alın. `extension-key.pem`'i de yedekleyin.
+- **CLI:** `invite`, `users`, `devices`, `revoke`, `delete-user` komutları aynı GORM modelleri üzerinden çalışır; sunucu ayaktayken de kullanılabilir.
 
 ---
 
