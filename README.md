@@ -152,31 +152,46 @@ docker compose logs helium-syncer        # prints the first invite code
 | `HELIUM_SYNCER_TLS_CERT` / `_KEY` | `--tls-cert/--tls-key` | — | Direct HTTPS |
 | `HELIUM_SYNCER_LOG_FILE` | `--log-file` | stderr | Log file |
 
-### HTTPS (Nginx Proxy Manager / reverse proxy)
+### HTTPS (reverse proxy: Nginx Proxy Manager or Caddy)
 
-The server is meant to sit behind an HTTPS reverse proxy such as **Nginx Proxy Manager** (or Caddy / nginx). Setup:
+The server is meant to sit behind an HTTPS reverse proxy. Both **Nginx Proxy Manager** and **Caddy** are supported; pick whichever fits your setup. In both cases set the project `.env` (see [`.env.example`](.env.example)):
 
-1. **Nginx Proxy Manager → Add Proxy Host:**
+```dotenv
+PORT=8799
+PUBLIC_URL=https://heliumyncer.example.com
+INSECURE_HTTP=false
+TRUST_PROXY=true
+REGISTRATION=invite
+```
+
+then recreate the container. The extension's `update_url`, install page and scripts automatically use the HTTPS public URL.
+
+#### Option A — Nginx Proxy Manager (existing proxy)
+
+1. **Add Proxy Host:**
    - Domain: `heliumyncer.<your-domain>`
    - Scheme: `http`, Forward host: `<docker-host-ip>`, Forward port: `8799` (published host port)
    - Or, if NPM shares a Docker network with the container: attach both to that network and forward to `helium-syncer:8080` (container name + internal port).
    - Enable **Websockets Upgrade**
 2. **SSL tab:** select your wildcard/domain Let's Encrypt certificate, enable **Force SSL**, **HTTP/2** and **HSTS**.
-3. **Project `.env`** (see [`.env.example`](.env.example)):
-   ```dotenv
-   PORT=8799
-   PUBLIC_URL=https://heliumyncer.example.com
-   INSECURE_HTTP=false
-   TRUST_PROXY=true
-   REGISTRATION=invite
-   ```
-   then `docker compose up -d`. The extension's `update_url`, install page and scripts automatically use the HTTPS public URL.
+3. Run `docker compose up -d`.
 
-Caddy is optional: `deploy/docker-compose.caddy.yml` + `deploy/Caddyfile` are included if you prefer that instead:
+#### Option B — Caddy (automatic HTTPS in the same compose project)
+
+`deploy/docker-compose.caddy.yml` + `deploy/Caddyfile` start Heliumyncer together with Caddy; Caddy obtains and renews Let's Encrypt certificates automatically (ports 80/443 must be reachable).
+
+```bash
+cd heliumyncer
+SYNC_DOMAIN=heliumyncer.example.com PUBLIC_URL=https://heliumyncer.example.com \
+  docker compose -f deploy/docker-compose.caddy.yml up -d --build
+```
+
+`deploy/Caddyfile` reverse-proxies to the container on port 8080:
 
 ```caddyfile
-heliumyncer.example.com {
-    reverse_proxy helium-syncer:8080
+{$SYNC_DOMAIN:sync.example.com} {
+	encode zstd gzip
+	reverse_proxy helium-syncer:8080
 }
 ```
 

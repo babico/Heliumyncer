@@ -152,17 +152,48 @@ docker compose logs helium-syncer        # ilk davet kodunu gösterir
 | `HELIUM_SYNCER_TLS_CERT` / `_KEY` | `--tls-cert/--tls-key` | — | Doğrudan HTTPS |
 | `HELIUM_SYNCER_LOG_FILE` | `--log-file` | stderr | Log dosyası |
 
-### HTTPS (internet / ters proxy)
+### HTTPS (ters proxy: Nginx Proxy Manager veya Caddy)
 
-`deploy/docker-compose.caddy.yml` ve `deploy/Caddyfile` hazır. Özet:
+Sunucu bir HTTPS ters proxy arkasında çalışacak şekilde tasarlanmıştır. Hem **Nginx Proxy Manager** hem **Caddy** desteklenir; kurulumunuza uygun olanı seçin. Her iki durumda da proje `.env` dosyasını ayarlayın (bkz. [`.env.example`](.env.example)):
 
-```caddyfile
-sync.example.com {
-    reverse_proxy helium-syncer:8080
-}
+```dotenv
+PORT=8799
+PUBLIC_URL=https://heliumyncer.example.com
+INSECURE_HTTP=false
+TRUST_PROXY=true
+REGISTRATION=invite
 ```
 
-Compose ortamı: `PUBLIC_URL=https://sync.example.com`, `INSECURE_HTTP=false`, `TRUST_PROXY=true`.
+ardından container'ı yeniden oluşturun. Eklentinin `update_url`'i, kurulum sayfası ve scriptler otomatik olarak HTTPS public URL'yi kullanır.
+
+#### Seçenek A — Nginx Proxy Manager (mevcut proxy)
+
+1. **Add Proxy Host:**
+   - Domain: `heliumyncer.<alan-adin>`
+   - Scheme: `http`, Forward host: `<docker-host-ip>`, Forward port: `8799` (host'a publish edilen port)
+   - Alternatif: NPM container ile aynı Docker ağındaysa ikisini aynı ağa bağlayıp `helium-syncer:8080` adresine (container adı + iç port) forward edin.
+   - **Websockets Upgrade** açık
+2. **SSL sekmesi:** wildcard/alan adı Let's Encrypt sertifikanı seç; **Force SSL**, **HTTP/2** ve **HSTS** açık.
+3. `docker compose up -d` çalıştırın.
+
+#### Seçenek B — Caddy (aynı compose projesinde otomatik HTTPS)
+
+`deploy/docker-compose.caddy.yml` + `deploy/Caddyfile`, Heliumyncer'ı Caddy ile birlikte başlatır; Caddy Let's Encrypt sertifikalarını otomatik alır ve yeniler (80/443 portları erişilebilir olmalı).
+
+```bash
+cd heliumyncer
+SYNC_DOMAIN=heliumyncer.example.com PUBLIC_URL=https://heliumyncer.example.com \
+  docker compose -f deploy/docker-compose.caddy.yml up -d --build
+```
+
+`deploy/Caddyfile` container'a 8080 portundan reverse proxy yapar:
+
+```caddyfile
+{$SYNC_DOMAIN:sync.example.com} {
+	encode zstd gzip
+	reverse_proxy helium-syncer:8080
+}
+```
 
 ---
 
